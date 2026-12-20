@@ -1,0 +1,20 @@
+{
+  "name": "sisurat",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "connect-pg-simple": "^10.0.0",
+    "cookie-session": "^2.1.1",
+    "dotenv": "^16.6.1",
+    "ejs": "^3.1.9",
+    "express": "^4.19.2",
+    "express-session": "^1.19.0",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.23.0",
+    "xlsx": "^0.18.5"
+  }
+}

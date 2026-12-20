@@ -1,0 +1,233 @@
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #334155;
+    background-color: #f8fafc;
+    -webkit-font-smoothing: antialiased;
+}
+
+#wrapper {
+    min-height: 100vh;
+}
+
+/* 1. Sidebar & Menu Navigasi */
+.sidebar {
+    width: 270px;
+    min-width: 270px;
+    background-color: #ffffff !important;
+    border-right: 1px solid #e2e8f0 !important;
+}
+
+.sidebar-heading {
+    background-color: #ffffff;
+    border-color: #f1f5f9 !important;
+}
+
+.sidebar .nav-item-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1rem;
+    margin: 0.25rem 0.75rem;
+    border-radius: 6px !important;
+    color: #475569;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.92rem;
+    transition: all 0.15s ease-in-out;
+}
+
+.sidebar .nav-item-link:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.sidebar .nav-item-link.active-menu,
+.sidebar .sub-item.active-menu {
+    background-color: #eff6ff !important;
+    color: #1d4ed8 !important;
+    font-weight: 600 !important;
+}
+
+.sidebar .nav-item-link.active-menu i,
+.sidebar .sub-item.active-menu i {
+    color: #1d4ed8 !important;
+}
+
+.sidebar .sub-item {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 1rem 0.5rem 2.8rem;
+    margin: 0.15rem 0.75rem;
+    border-radius: 6px !important;
+    color: #334155;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 500;
+    transition: all 0.15s ease-in-out;
+}
+
+.sidebar .sub-item:hover {
+    background-color: #f1f5f9;
+    color: #1d4ed8;
+}
+
+.sidebar .sub-item i {
+    color: #334155 !important;
+}
+
+.dropdown-btn {
+    cursor: pointer;
+    user-select: none;
+}
+
+.chevron-icon {
+    font-size: 0.8rem;
+    transition: transform 0.2s ease;
+    color: #94a3b8;
+}
+
+.dropdown-btn[aria-expanded="true"] .chevron-icon {
+    transform: rotate(90deg);
+    color: #1d4ed8;
+}
+
+/* 2. Tombol, Input & Kontrol Global */
+.btn {
+    border-radius: 6px !important;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: all 0.15s ease-in-out;
+}
+
+.form-control, .form-select, .input-group-text {
+    border-radius: 6px !important;
+    border-color: #cbd5e1;
+    font-size: 0.875rem;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.btn-ta-badge {
+    border: 1px solid #bfdbfe;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 600;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-tambah {
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #1e293b;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 6px;
+}
+
+.btn-tambah:hover {
+    background-color: #f8fafc;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+
+/* 3. Card & Tabel Rekapitulasi Beranda */
+.card {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03);
+}
+
+/* Tabel Rekapitulasi: Hilangkan garis vertikal tebal dan samakan garis batasnya */
+.table-rekapitulasi {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.table-rekapitulasi thead th {
+    background-color: #edf5ff !important;
+    color: #1e293b !important;
+    font-weight: 600;
+    font-size: 0.85rem;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-right: 1px solid #e2e8f0;
+}
+
+.table-rekapitulasi thead th:last-child {
+    border-right: none;
+}
+
+.table-rekapitulasi tbody td {
+    border-bottom: 1px solid #f1f5f9;
+    border-right: 1px solid #f1f5f9;
+    font-size: 0.88rem;
+}
+
+.table-rekapitulasi tbody td:last-child {
+    border-right: none;
+}
+
+.table-rekapitulasi tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.table-rekapitulasi tbody tr:hover td {
+    background-color: #f8fafc !important;
+}
+
+/* 4. Tabel Halaman Lain (Pegawai, Surat, Arsip) */
+.table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.88rem;
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background-color: #edf5ff !important;
+    color: #1e293b !important;
+    font-weight: 600;
+    font-size: 0.84rem;
+    border-top: 1px solid #e2e8f0;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+    border-right: 1px solid #e2e8f0;
+    padding: 0.75rem 0.65rem;
+    vertical-align: middle;
+}
+
+.table thead th:first-child {
+    border-left: 1px solid #e2e8f0;
+    border-top-left-radius: 7px;
+}
+
+.table thead th:last-child {
+    border-top-right-radius: 7px;
+}
+
+.table tbody td {
+    border-bottom: 1px solid #f1f5f9;
+    border-right: 1px solid #f1f5f9;
+    padding: 0.7rem 0.65rem;
+    color: #334155;
+    background-color: #ffffff;
+    transition: background-color 0.15s ease;
+}
+
+.table tbody td:first-child {
+    border-left: 1px solid #f1f5f9;
+}
+
+.table tbody tr:hover td {
+    background-color: #f8fafc !important;
+}

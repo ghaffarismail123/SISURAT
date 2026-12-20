@@ -1,0 +1,1260 @@
+<%- include('header.ejs') %>
+
+<style>
+/* Kustomisasi Tabel Nota Dinas Rapat, Padat & Scrollable Sesuai Layar */
+.table-scroll-container {
+    max-height: calc(100vh - 250px);
+    overflow-y: auto;
+    overflow-x: auto;
+}
+#tableND thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: #f8f9fa !important;
+    box-shadow: inset 0 -1px 0 #dee2e6;
+    padding: 7px 8px !important;
+    font-size: 0.84rem;
+    user-select: none;
+}
+#tableND th.sortable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+#tableND th.sortable:hover {
+    background-color: #e9ecef !important;
+}
+#tableND td {
+    padding: 5px 8px !important;
+    font-size: 0.83rem;
+    line-height: 1.25;
+}
+#tableND .btn-group .btn {
+    padding: 1px 6px;
+    font-size: 0.78rem;
+}
+.sort-icon {
+    font-size: 0.75rem;
+    opacity: 0.45;
+    margin-left: 3px;
+}
+.sort-icon.active {
+    opacity: 1;
+    color: #0d6efd;
+}
+
+/* Custom Dropdown Search Klasifikasi Arsip */
+.dropdown-klasifikasi-container {
+    position: relative;
+}
+.dropdown-klasifikasi-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    max-height: 280px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.18), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    z-index: 1060;
+    display: none;
+}
+.dropdown-klasifikasi-item {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+}
+.dropdown-klasifikasi-item:hover, .dropdown-klasifikasi-item.selected {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+}
+.dropdown-klasifikasi-header {
+    background-color: #f8fafc;
+    font-weight: 700;
+    font-size: 0.73rem;
+    color: #475569;
+    padding: 5px 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-top: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">Nota Dinas (ND)</h4>
+            <span class="text-muted small">Kelola penomoran dan arsip Nota Dinas serta Korespondensi Internal BPS Kabupaten Bangka Tengah.</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-danger btn-sm fw-semibold shadow-sm" id="btnDeleteSelected" onclick="deleteSelectedND()" style="display: none;">
+                <i class="bi bi-trash me-1"></i> Hapus Terpilih (<span id="selectedCountBadge">0</span>)
+            </button>
+            <button class="btn btn-outline-success btn-sm fw-semibold shadow-sm" onclick="exportNDExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalImportND">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTambahND" onclick="initTambahND()">
+                <i class="bi bi-plus-lg me-1"></i> Tambah +
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-slate-200"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-slate-200" id="searchKeyword" placeholder="Cari Nomor Nota Dinas, Perihal / Tentang..." onkeyup="filterNDTable()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm border-slate-200" id="filterBulan" onchange="filterNDTable()">
+                        <option value="">Semua Bulan</option>
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="number" class="form-control form-control-sm border-slate-200" id="filterTahun" value="2026" placeholder="Tahun" onchange="filterNDTable()">
+                </div>
+                <div class="col-md-2 text-end">
+                    <button type="button" class="btn btn-danger btn-sm border w-100 fw-semibold text-white shadow-sm" onclick="konfirmasiResetFilter()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Data Nota Dinas (Scrollable Seukuran Layar) -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-body p-0">
+            <div class="table-responsive table-scroll-container">
+                <table class="table table-hover align-middle mb-0" id="tableND">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 40px;" class="text-center">
+                                <input type="checkbox" class="form-check-input" id="checkAllND" onchange="toggleSelectAllND(this)">
+                            </th>
+                            <th style="width: 45px;" class="text-center sortable" onclick="sortTableND(1, 'number')" title="Urutkan No">
+                                No <i class="bi bi-arrow-down-up sort-icon" id="sortIcon1"></i>
+                            </th>
+                            <th style="width: 280px;" class="sortable" onclick="sortTableND(2, 'string')" title="Urutkan Nomor Surat">
+                                Nomor Nota Dinas <i class="bi bi-arrow-down-up sort-icon" id="sortIcon2"></i>
+                            </th>
+                            <th class="sortable" onclick="sortTableND(3, 'string')" title="Urutkan Perihal">
+                                Perihal / Tentang Nota Dinas <i class="bi bi-arrow-down-up sort-icon" id="sortIcon3"></i>
+                            </th>
+                            <th style="width: 140px;" class="text-center sortable" onclick="sortTableND(4, 'date')" title="Urutkan Tanggal">
+                                Tanggal Surat <i class="bi bi-arrow-down-up sort-icon" id="sortIcon4"></i>
+                            </th>
+                            <th style="width: 80px;" class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyND">
+                        <% if (typeof suratList !== 'undefined' && suratList.length > 0) { %>
+                            <% suratList.forEach((item, index) => { %>
+                                <tr data-id="<%= item.id %>" data-tanggal="<%= item.tanggal_surat %>">
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input nd-item-check" value="<%= item.id %>" onchange="updateDeleteSelectedBtn()">
+                                    </td>
+                                    <td class="text-center text-muted fw-semibold no-col"><%= index + 1 %></td>
+                                    <td>
+                                        <div class="font-monospace fw-bold text-primary"><%= item.nomor_surat %></div>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark fw-semibold"><%= item.tujuan || item.keterangan || '-' %></div>
+                                    </td>
+                                    <td class="text-center font-monospace text-muted"><%= item.tanggal_surat %></td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-light border text-warning" title="Sunting Nota Dinas" onclick='editND(<%- JSON.stringify(item) %>)'>
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-light border text-danger" title="Hapus Nota Dinas" onclick="konfirmasiHapusND('<%= item.id %>', '<%= item.nomor_surat %>')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">Belum ada Nota Dinas yang diterbitkan.</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS NOTA DINAS -->
+<div class="modal fade" id="modalConfirmDeleteND" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitleND">Hapus Nota Dinas?</p>
+                <p class="text-muted small mb-0">Data nota dinas ini akan dihapus permanen dari sistem.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDeleteND">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI RESET TOTAL NOTA DINAS DENGAN PASSWORD 0000 -->
+<div class="modal fade" id="modalConfirmResetFilter" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-shield-lock me-2"></i>Reset Total Nota Dinas</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3 px-3">
+                <p class="mb-2 text-dark small text-center">Masukkan sandi keamanan untuk <strong>mengosongkan seluruh data</strong> Nota Dinas:</p>
+                <div class="mb-2">
+                    <input type="password" id="resetPasswordInput" class="form-control form-control-sm text-center font-monospace fw-bold" placeholder="Masukkan Sandi" maxlength="10" onkeypress="handleResetEnter(event)">
+                    <div id="resetErrorMsg" class="text-danger small mt-1 text-center d-none" style="font-size: 0.75rem;">
+                        <i class="bi bi-exclamation-circle me-1"></i>Sandi salah!
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnProsesResetND" onclick="executeResetFilter()">Ya, Reset Semua</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah Nota Dinas -->
+<div class="modal fade" id="modalTambahND" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-plus-circle me-1"></i> Tambah Nota Dinas Baru</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formTambahND" onsubmit="handleSimpanND(event)">
+                <input type="hidden" id="tambahHiddenUrut" value="1">
+                <input type="hidden" id="tambahKodeKlasifikasi" value="">
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold mb-0">
+                                <i class="bi bi-bookmarks text-primary me-1"></i> Klasifikasi Arsip BPS (509 Kode Terintegrasi) <span class="text-danger">*</span>
+                            </label>
+                            <span class="badge bg-light text-muted border" id="badgeSelectedKlasifikasi">Belum Dipilih</span>
+                        </div>
+                        <div class="dropdown-klasifikasi-container">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-slate-200"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" class="form-control border-slate-200 fw-semibold text-primary" id="searchKlasifikasiInput" placeholder="Cari kode klasifikasi (contoh: TS.000, VS.330, KA.100)..." autocomplete="off" onfocus="openKlasifikasiDropdown()" oninput="filterKlasifikasiDropdown()" required>
+                                <button type="button" class="btn btn-outline-secondary" onclick="toggleKlasifikasiDropdown()"><i class="bi bi-chevron-down"></i></button>
+                            </div>
+                            <div class="dropdown-klasifikasi-menu" id="menuKlasifikasiList"></div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tanggal Surat <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm border-slate-200" id="tambahTanggalND" required onchange="calculateNDNumberAuto()">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Unit Pengirim / Kedeputian <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm border-slate-200" id="tambahKodeKedeputian" required onchange="calculateNDNumberAuto()">
+                                <option value="19040">19040 - Kepala BPS</option>
+                                <option value="19041">19041 - Subbagian Umum</option>
+                                <option value="19042">19042 - Statistik Sosial</option>
+                                <option value="19043">19043 - Statistik Produksi</option>
+                                <option value="19044">19044 - Statistik Distribusi</option>
+                                <option value="19045">19045 - Nerwilis</option>
+                                <option value="19046">19046 - IPDS</option>
+                                <option value="19047">19047 - PPK</option>
+                                <option value="19048">19048 - PBJ</option>
+                                <option value="19049">19049 - Humas & Protokol</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nomor Nota Dinas Otomatis</label>
+                        <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="tambahNomorSuratPreview" readonly placeholder="Pilih klasifikasi terlebih dahulu...">
+                        <small class="text-muted" style="font-size: 0.73rem;">Format: B-MMDDNN/1904X/KLASIFIKASI/YYYY</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Perihal / Tentang Nota Dinas <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm border-slate-200" id="tambahKeteranganND" rows="2" placeholder="Contoh: Permohonan Pembinaan Statistik Sektoral / Usulan Revisi Anggaran" required></textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-1 pt-2 border-top">
+                        <span class="small fw-bold text-dark"><i class="bi bi-table me-1"></i> Input Banyak Nota Dinas Sekaligus (Opsional)</span>
+                        <button type="button" class="btn btn-xs btn-outline-primary btn-sm py-0 px-2 fw-semibold" onclick="tambahBarisNDBatch()">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Baris
+                        </button>
+                    </div>
+                    <div class="table-responsive border rounded mb-1" id="boxBatchND" style="display: none; max-height: 170px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.8rem;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 130px; padding: 4px 6px;">Tanggal</th>
+                                    <th style="width: 200px; padding: 4px 6px;">Nomor Nota Dinas</th>
+                                    <th style="padding: 4px 6px;">Perihal / Tentang Nota Dinas</th>
+                                    <th style="width: 40px; padding: 4px 6px;" class="text-center">#</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyBatchND"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalImportND">
+                        <i class="bi bi-file-earmark-excel me-1"></i> Masukkan dari Excel
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold" id="btnSubmitND">Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Sunting Nota Dinas -->
+<div class="modal fade" id="modalEditND" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-pencil-square me-1"></i> Sunting Nota Dinas</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formEditND" onsubmit="handleUpdateND(event)">
+                <input type="hidden" id="editNDId">
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">
+                            <i class="bi bi-bookmarks text-primary me-1"></i> Ubah Klasifikasi / Sub-Klasifikasi Arsip (Opsional)
+                        </label>
+                        <div class="dropdown-klasifikasi-container">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-slate-200"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" class="form-control border-slate-200 fw-semibold text-primary" id="searchEditKlasifikasiInput" placeholder="Ketik untuk mengganti klasifikasi/sub-klasifikasi..." autocomplete="off" onfocus="openEditKlasifikasiDropdown()" oninput="filterEditKlasifikasiDropdown()">
+                            </div>
+                            <div class="dropdown-klasifikasi-menu" id="menuEditKlasifikasiList"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nomor Nota Dinas <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm font-monospace fw-bold text-primary" id="editNDNomor" required>
+                        <small class="text-muted" style="font-size: 0.73rem;">Nomor surat dapat disesuaikan secara manual atau otomatis terupdate saat memilih klasifikasi di atas.</small>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Tanggal Surat <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm border-slate-200" id="editNDTanggal" required>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Perihal / Tentang Nota Dinas <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm border-slate-200" id="editNDKeterangan" rows="3" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL NOTA DINAS -->
+<div class="modal fade" id="modalImportND" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-file-earmark-excel me-1 text-success"></i> Import Nota Dinas dari Excel</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/surat/nota_dinas/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (.xlsx / .xls):</span>
+                        <a href="/surat/nota_dinas/download-template" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm text-decoration-none" style="font-size: 0.76rem;">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </a>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls" required>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">Struktur kolom: <strong>Tanggal Surat, Nomor Nota Dinas, Perihal / Tentang Nota Dinas</strong></small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <a href="/surat/nota_dinas/download-template" class="btn btn-link btn-sm text-primary text-decoration-none p-0">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">Upload & Import</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const existingNDData = <%- JSON.stringify(typeof suratList !== 'undefined' ? suratList : []) %>;
+let sortDirections = {};
+let targetDeleteNDId = null;
+
+// Daftar lengkap Kode Klasifikasi Arsip BPS (mencakup 509 kode & sub-kode lengkap termasuk TS.000, TS.010, SS.000, SS.021, dsb.)
+const all509Klasifikasi = [
+  {kategori: "PS - PERUMUSAN KEBIJAKAN DI BIDANG STATISTIK", subklasifikasi: "000 - Pengkajian dan Pengusulan Kebijakan", kode: "PS.000"},
+  {kategori: "PS - PERUMUSAN KEBIJAKAN DI BIDANG STATISTIK", subklasifikasi: "100 - Penyiapan Kebijakan", kode: "PS.100"},
+  {kategori: "PS - PERUMUSAN KEBIJAKAN DI BIDANG STATISTIK", subklasifikasi: "200 - Masukan dan Dukungan dalam Penyusunan Kebijakan", kode: "PS.200"},
+  {kategori: "PS - PERUMUSAN KEBIJAKAN DI BIDANG STATISTIK", subklasifikasi: "300 - Pengembangan Desain dan Standardisasi", kode: "PS.300"},
+  {kategori: "PS - PERUMUSAN KEBIJAKAN DI BIDANG STATISTIK", subklasifikasi: "400 - Penetapan Norma, Standar, Prosedur dan Kriteria (NSPK)", kode: "PS.400"},
+  
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "000 - PERENCANAAN", kode: "SS.000"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "010 - Master Plan dan Network Planing", kode: "SS.010"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "020 - Perumusan dan Penyusunan Bahan", kode: "SS.020"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "021 - Penyiapan bahan penyusunan rancangan sensus", kode: "SS.021"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "022 - Penyusunan metode pencacahan sensus", kode: "SS.022"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "023 - Penentuan volume sensus", kode: "SS.023"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "024 - Penyusunan desain penarikan sampel", kode: "SS.024"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "025 - Penyusunan Kerangka sampel", kode: "SS.025"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "030 - Studi pendahuluan (desk study)", kode: "SS.030"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "100 - PERSIAPAN SENSUS", kode: "SS.100"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "110 - Rancangan Organisasi", kode: "SS.110"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "120 - Penyusunan Kuesioner", kode: "SS.120"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "130 - Penyusunan konsep dan definisi", kode: "SS.130"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "140 - Penyusunan metodologi", kode: "SS.140"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "150 - Penyusunan buku pedoman", kode: "SS.150"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "160 - Penyusunan Peta wilayah kerja", kode: "SS.160"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "170 - Penyusunan pedoman sosialisasi", kode: "SS.170"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "180 - Penyusunan program pengolahan", kode: "SS.180"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "190 - Koordinasi Intern/Ekstern", kode: "SS.190"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "200 - PELATIHAN/UJICOBA", kode: "SS.200"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "210 - Pelatihan Instruktur", kode: "SS.210"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "220 - Pelatihan Petugas", kode: "SS.220"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "230 - Pelatihan Petugas Pengolahan", kode: "SS.230"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "240 - Perancangan Tabel", kode: "SS.240"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "250 - Pelaksanaan Ujicoba Kuesioner", kode: "SS.250"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "260 - Pelaksanaan Ujicoba Metodologi", kode: "SS.260"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "300 - PELAKSANAAN LAPANGAN", kode: "SS.300"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "310 - Listing", kode: "SS.310"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "320 - Pemilihan sampel", kode: "SS.320"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "330 - Pengumpulan data", kode: "SS.330"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "340 - Pemeriksaan data", kode: "SS.340"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "350 - Pengawasan lapangan", kode: "SS.350"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "360 - Mentoring kualitas", kode: "SS.360"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "400 - PENGOLAHAN", kode: "SS.400"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "410 - Pengolahan dokumen", kode: "SS.410"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "420 - Pemeriksaan dokumen dan pengkodean", kode: "SS.420"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "430 - Perekaman data", kode: "SS.430"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "440 - Tabulasi data", kode: "SS.440"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "450 - Pemeriksaan Tabulasi", kode: "SS.450"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "460 - Laporan Konsistensi tabulasi", kode: "SS.460"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "500 - DISEMINASI", kode: "SS.500"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "510 - Pembahasan Hasil Pengolahan", kode: "SS.510"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "520 - Angka Sementara", kode: "SS.520"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "530 - Angka Tetap", kode: "SS.530"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "540 - Publikasi Resmi", kode: "SS.540"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "550 - Analisis Data Tematik", kode: "SS.550"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "560 - Rilis Hasil Sensus", kode: "SS.560"},
+  {kategori: "SS - SENSUS PENDUDUK, PERTANIAN DAN EKONOMI", subklasifikasi: "610 - Bahan Diseminasi (Booklet/Website)", kode: "SS.610"},
+
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "000 - PENYUSUNAN RENCANA KEGIATAN BIDANG TRANSFORMASI STATISTIK (TOR)", kode: "TS.000"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "010 - Transformasi Proses Bisnis Statistik", kode: "TS.010"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "020 - Transformasi TIK dan Komunikasi", kode: "TS.020"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "030 - Transformasi Manajemen Sumberdaya Manusia dan Kelembagaan", kode: "TS.030"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "100 - PENYUSUNAN BAHAN TERKAIT TRANSFORMASI STATISTIK", kode: "TS.100"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "110 - Rencana Sarana dan Prasarana Transformasi Statistik", kode: "TS.110"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "120 - Statistical Busines Frame Work and Architecture (SBFA)", kode: "TS.120"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "130 - Analysis Document", kode: "TS.130"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "140 - CSI", kode: "TS.140"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "150 - BPR", kode: "TS.150"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "160 - Sosialisasi, Internalisasi, Workshop terkait kegiatan transformasi", kode: "TS.160"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "170 - Deliverables", kode: "TS.170"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "200 - MANAJEMEN PERUBAHAN", kode: "TS.200"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "210 - Steering Committee (Dewan Pengarah)", kode: "TS.210"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "220 - Change Agent", kode: "TS.220"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "230 - Change Leader", kode: "TS.230"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "240 - Change Champion", kode: "TS.240"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "250 - Working Group", kode: "TS.250"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "260 - Evaluasi dan Monitoring Perkembangan Program STATCAP CERDAS; Sensus Daring/CPOC", kode: "TS.260"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "270 - Sosialisasi, Internalisasi, Workshop terkait kegiatan Manajemen Perubahan, Kick of Meeting", kode: "TS.270"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "300 - KETERPADUAN TRANSFORMASI", kode: "TS.300"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "310 - Mendukung Implementasi Transformasi : CAPI SAKERNAS, Continous Survey", kode: "TS.310"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "400 - LAPORAN TRANSFORMASI STATISTIK", kode: "TS.400"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "410 - Laporan Kemajuan", kode: "TS.410"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "420 - Laporan Bulanan", kode: "TS.420"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "430 - Laporan Triwulanan", kode: "TS.430"},
+  {kategori: "TS - TRANSFORMASI STATISTIK", subklasifikasi: "440 - Laporan Tahunan", kode: "TS.440"},
+
+  {kategori: "VS - SURVEI", subklasifikasi: "010 - Master Plan Survei Statistik", kode: "VS.010"},
+  {kategori: "VS - SURVEI", subklasifikasi: "021 - Rancangan Teknis Survei", kode: "VS.021"},
+  {kategori: "VS - SURVEI", subklasifikasi: "022 - Metode Pencacahan Survei", kode: "VS.022"},
+  {kategori: "VS - SURVEI", subklasifikasi: "023 - Penetapan Volume Sampel Survei", kode: "VS.023"},
+  {kategori: "VS - SURVEI", subklasifikasi: "024 - Desain Penarikan Sampel Survei", kode: "VS.024"},
+  {kategori: "VS - SURVEI", subklasifikasi: "025 - Kerangka Sampel Survei (Master Frame)", kode: "VS.025"},
+  {kategori: "VS - SURVEI", subklasifikasi: "030 - Studi Pendahuluan / Desk Study Survei", kode: "VS.030"},
+  {kategori: "VS - SURVEI", subklasifikasi: "110 - Struktur Organisasi Lapangan Survei", kode: "VS.110"},
+  {kategori: "VS - SURVEI", subklasifikasi: "120 - Desain Kuesioner Survei Lapangan", kode: "VS.120"},
+  {kategori: "VS - SURVEI", subklasifikasi: "130 - Konsep & Definisi Operasional Survei", kode: "VS.130"},
+  {kategori: "VS - SURVEI", subklasifikasi: "140 - Metodologi & Konsep Survei", kode: "VS.140"},
+  {kategori: "VS - SURVEI", subklasifikasi: "150 - Buku Pedoman Pencacahan & Pengawasan", kode: "VS.150"},
+  {kategori: "VS - SURVEI", subklasifikasi: "160 - Peta Wilayah Kerja Survei", kode: "VS.160"},
+  {kategori: "VS - SURVEI", subklasifikasi: "170 - Pedoman Sosialisasi Survei", kode: "VS.170"},
+  {kategori: "VS - SURVEI", subklasifikasi: "180 - Program Validasi Entri Data Survei", kode: "VS.180"},
+  {kategori: "VS - SURVEI", subklasifikasi: "190 - Rapat Koordinasi Teknis Survei", kode: "VS.190"},
+  {kategori: "VS - SURVEI", subklasifikasi: "210 - Pelatihan Instruktur Nasional/Daerah (Inda/Innas)", kode: "VS.210"},
+  {kategori: "VS - SURVEI", subklasifikasi: "220 - Pelatihan Petugas Lapangan Survei", kode: "VS.220"},
+  {kategori: "VS - SURVEI", subklasifikasi: "230 - Pelatihan Petugas Pengolahan Data", kode: "VS.230"},
+  {kategori: "VS - SURVEI", subklasifikasi: "240 - Desain Format Tabel Hasil Survei", kode: "VS.240"},
+  {kategori: "VS - SURVEI", subklasifikasi: "250 - Uji Coba Kuesioner Survei", kode: "VS.250"},
+  {kategori: "VS - SURVEI", subklasifikasi: "260 - Uji Coba Metodologi & Organisasi Lapangan", kode: "VS.260"},
+  {kategori: "VS - SURVEI", subklasifikasi: "310 - Listing / Pemutakhiran Sampel Lapangan", kode: "VS.310"},
+  {kategori: "VS - SURVEI", subklasifikasi: "320 - Penarikan & Pemilihan Sampel Survei", kode: "VS.320"},
+  {kategori: "VS - SURVEI", subklasifikasi: "330 - Pencacahan / Pengumpulan Data Survei (PPL)", kode: "VS.330"},
+  {kategori: "VS - SURVEI", subklasifikasi: "340 - Pemeriksaan Lapangan Survei (PML)", kode: "VS.340"},
+  {kategori: "VS - SURVEI", subklasifikasi: "350 - Pengawasan Lapangan Survei", kode: "VS.350"},
+  {kategori: "VS - SURVEI", subklasifikasi: "360 - Quality Control / Monitoring Kualitas Survei", kode: "VS.360"},
+  {kategori: "VS - SURVEI", subklasifikasi: "410 - Batching Dokumen Lapangan Survei", kode: "VS.410"},
+  {kategori: "VS - SURVEI", subklasifikasi: "420 - Editing Coding Dokumen Survei", kode: "VS.420"},
+  {kategori: "VS - SURVEI", subklasifikasi: "430 - Entri / Scanner Data Survei", kode: "VS.430"},
+  {kategori: "VS - SURVEI", subklasifikasi: "440 - Tabulasi Data Survei", kode: "VS.440"},
+  {kategori: "VS - SURVEI", subklasifikasi: "450 - Pemeriksaan Tabulasi Survei", kode: "VS.450"},
+  {kategori: "VS - SURVEI", subklasifikasi: "460 - Laporan Konsistensi Tabulasi", kode: "VS.460"},
+  {kategori: "VS - SURVEI", subklasifikasi: "510 - Evaluasi Pengolahan Data Survei", kode: "VS.510"},
+  {kategori: "VS - SURVEI", subklasifikasi: "520 - Angka Sementara Hasil Survei", kode: "VS.520"},
+  {kategori: "VS - SURVEI", subklasifikasi: "530 - Proyeksi / Ramalan Statistik Survei", kode: "VS.530"},
+  {kategori: "VS - SURVEI", subklasifikasi: "540 - Angka Tetap Hasil Survei", kode: "VS.540"},
+  {kategori: "VS - SURVEI", subklasifikasi: "550 - Pembahasan Draft Publikasi Survei", kode: "VS.550"},
+  {kategori: "VS - SURVEI", subklasifikasi: "560 - Analisis Data Tematik Survei", kode: "VS.560"},
+  {kategori: "VS - SURVEI", subklasifikasi: "570 - Rilis Indikator & Berita Survei", kode: "VS.570"},
+  {kategori: "VS - SURVEI", subklasifikasi: "610 - Bahan Diseminasi Survei (Leaflet/Web)", kode: "VS.610"},
+  {kategori: "VS - SURVEI", subklasifikasi: "620 - Sosialisasi Survei Melalui Media", kode: "VS.620"},
+  {kategori: "VS - SURVEI", subklasifikasi: "630 - Layanan Promosi Statistik Survei", kode: "VS.630"},
+
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "010 - Pembuatan Buku Kerja & Kalender BPS", kode: "KA.010"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "020 - Penerimaan Permintaan Cetak", kode: "KA.020"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "030 - Perencanaan Cetak Dokumen", kode: "KA.030"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "040 - Pencetakan Digital & Risograph", kode: "KA.040"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "100 - Pengurusan Surat (Surat Masuk / Surat Keluar)", kode: "KA.100"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "110 - Surat Masuk / Surat Keluar Kearsipan", kode: "KA.110"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "120 - Penggunaan Aplikasi Surat Menyurat", kode: "KA.120"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "210 - Penyusunan Sistem Arsip", kode: "KA.210"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "220 - Penciptaan & Pemberkasan Arsip", kode: "KA.220"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "230 - Pengolahan Database Arsip Menjadi Informasi", kode: "KA.230"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "240 - Alih Media Arsip Digital", kode: "KA.240"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "310 - Daftar Arsip Dinamis", kode: "KA.310"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "320 - Pemeliharaan Ruang Penyimpanan Arsip (Fumigasi)", kode: "KA.320"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "330 - Daftar Pencarian Arsip (DPA)", kode: "KA.330"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "340 - Daftar Arsip Informasi Publik", kode: "KA.340"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "350 - Daftar Arsip Vital / Aset", kode: "KA.350"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "360 - Layanan Peminjaman Arsip", kode: "KA.360"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "370 - Persetujuan Jadwal Retensi Arsip (JRA)", kode: "KA.370"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "410 - Pemindahan Arsip Inaktif", kode: "KA.410"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "420 - Daftar Arsip Yang Dipindahkan", kode: "KA.420"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "510 - Berita Acara Pemusnahan Arsip", kode: "KA.510"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "520 - Daftar Arsip Yang Dimusnahkan", kode: "KA.520"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "530 - Rekomendasi/Pertimbangan Pemusnahan dari ANRI", kode: "KA.530"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "540 - Surat Keputusan Pemusnahan Arsip", kode: "KA.540"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "610 - Berita Acara Serah Terima Arsip Statis", kode: "KA.610"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "620 - Daftar Arsip Yang Diserahkan", kode: "KA.620"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "710 - Pembinaan Arsiparis", kode: "KA.710"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "720 - Apresiasi/Sosialisasi/Penyuluhan Kearsipan, Diklat Profesi", kode: "KA.720"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "730 - Bimbingan Teknis Kearsipan", kode: "KA.730"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "740 - Penilaian dan Sertifikasi SDM Kearsipan", kode: "KA.740"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "750 - Supervisi dan Monitoring Kearsipan", kode: "KA.750"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "760 - Penilaian dan Akreditasi Unit Kerja Kearsipan", kode: "KA.760"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "770 - Implementasi Pengelolaan Arsip Elektronik", kode: "KA.770"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "780 - Penghargaan Kearsipan", kode: "KA.780"},
+  {kategori: "KA - KEARSIPAN", subklasifikasi: "790 - Pengawasan Kearsipan", kode: "KA.790"},
+
+  {kategori: "KU - KEUANGAN", subklasifikasi: "010 - Regulasi / Peraturan Menteri Keuangan", kode: "KU.010"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "110 - Surat Setoran Pajak (SSP)", kode: "KU.110"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "120 - Surat Setoran Bukan Pajak (SSBP)", kode: "KU.120"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "130 - Bukti Penerimaan PNBP", kode: "KU.130"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "141 - Pajak Bumi dan Bangunan (PBB)", kode: "KU.141"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "142 - Pajak BPHTB", kode: "KU.142"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "143 - PPh Pasal 21, 22, 23, 25, 29", kode: "KU.143"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "150 - Bukti Setor Sisa Anggaran (SSPB)", kode: "KU.150"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "160 - Bunga Giro / Kas Negara", kode: "KU.160"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "170 - Pengelolaan Piutang Negara", kode: "KU.170"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "180 - Pengelolaan Modal & Investasi", kode: "KU.180"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "210 - Pengujian dan Penerbitan SPM", kode: "KU.210"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "220 - Penatausahaan Bendahara Penerimaan", kode: "KU.220"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "230 - Penatausahaan Bendahara Pengeluaran", kode: "KU.230"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "240 - Kartu Pengawasan Pembayaran Gaji (KP4)", kode: "KU.240"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "250 - Setoran Pengembalian Belanja", kode: "KU.250"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "261 - Buku Kas Umum (BKU) Bendahara", kode: "KU.261"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "262 - Buku Kas Pembantu (BKP)", kode: "KU.262"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "263 - Kartu Pengawasan Anggaran", kode: "KU.263"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "270 - Berita Acara Pemeriksaan Kas Bendahara", kode: "KU.270"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "280 - Kartu Gaji Pegawai", kode: "KU.280"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "310 - Belanja Bahan / Konsumsi", kode: "KU.310"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "320 - Belanja Barang Non-Operasional", kode: "KU.320"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "330 - Belanja Jasa Profesi & Konsultan", kode: "KU.330"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "340 - Belanja Perjalanan Dinas (SPD)", kode: "KU.340"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "350 - Belanja Pegawai (Gaji, Lembur, Honor)", kode: "KU.350"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "360 - Paket Meeting Dalam Kota", kode: "KU.360"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "370 - Paket Meeting Luar Kota", kode: "KU.370"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "380 - Belanja Akun Kombinasi", kode: "KU.380"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "410 - Surat Permintaan Pembayaran (SPP)", kode: "KU.410"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "420 - SPM dan SP2D KPPN", kode: "KU.420"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "511 - BAP Pemeriksaan Kas", kode: "KU.511"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "512 - Register Penutupan Kas", kode: "KU.512"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "513 - Laporan Pendapatan Negara", kode: "KU.513"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "514 - ADK SAKTI Keuangan", kode: "KU.514"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "521 - Laporan Realisasi Anggaran (LRA, CALK, Neraca)", kode: "KU.521"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "530 - Rekonsiliasi Data SAKTI / LK", kode: "KU.530"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "610 - Blue Book PHLN", kode: "KU.610"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "620 - Gray Book PHLN", kode: "KU.620"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "630 - MoU Donor PHLN", kode: "KU.630"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "640 - Loan Agreement PHLN", kode: "KU.640"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "650 - Alokasi Dana PHLN", kode: "KU.650"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "661 - Aplikasi Penarikan Dana BLN", kode: "KU.661"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "662 - Otorisasi Penarikan Dana PHLN", kode: "KU.662"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "663 - Replenishment PHLN", kode: "KU.663"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "670 - Realisasi Pencairan SP2D PHLN", kode: "KU.670"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "680 - Aturan Pinjaman Luar Negeri", kode: "KU.680"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "691 - Staff Appraisal PHLN", kode: "KU.691"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "692 - Quarterly/Monthly Report PHLN", kode: "KU.692"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "693 - Laporan Hutang PHLN", kode: "KU.693"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "694 - Completion Report PHLN", kode: "KU.694"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "711 - Kuasa Pengguna Anggaran (KPA) / PPK", kode: "KU.711"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "712 - Pejabat Pembuat Daftar Gaji (PPABP)", kode: "KU.712"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "713 - Penandatangan SPM (PPSPM)", kode: "KU.713"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "714 - Bendahara Pengeluaran / Penerimaan", kode: "KU.714"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "810 - Manual SAI", kode: "KU.810"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "820 - Berita Acara Rekonsiliasi SAI / ADK", kode: "KU.820"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "830 - Dokumen Sumber Transaksi SAI", kode: "KU.830"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "840 - Buku Temuan SAI", kode: "KU.840"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "850 - Laporan Bulanan SAI", kode: "KU.850"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "860 - Laporan Triwulanan SAI (UAW/UAKPI)", kode: "KU.860"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "910 - Pemeriksaan Laporan BPK RI", kode: "KU.910"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "920 - Pengawasan Internal Keuangan", kode: "KU.920"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "931 - Laporan Hasil Pemeriksaan (LHP)", kode: "KU.931"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "932 - Memorandum Hasil Pemeriksaan (MHP)", kode: "KU.932"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "933 - Tindak Lanjut Temuan LHP", kode: "KU.933"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "941 - Tuntutan Perbendaharaan (TP)", kode: "KU.941"},
+  {kategori: "KU - KEUANGAN", subklasifikasi: "942 - Tuntutan Ganti Rugi (TGR)", kode: "KU.942"},
+
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "010 - Usulan Formasi Unit Kerja", kode: "KP.010"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "020 - Usulan Formasi ke BKN", kode: "KP.020"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "030 - Persetujuan MenPAN-RB", kode: "KP.030"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "040 - Penetapan Formasi ASN", kode: "KP.040"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "050 - Formasi Khusus CASN", kode: "KP.050"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "111 - Pengumuman Penerimaan CASN", kode: "KP.111"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "112 - Seleksi Administrasi CASN", kode: "KP.112"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "113 - Pemanggilan Peserta Tes", kode: "KP.113"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "114 - Ujian SKD / SKB CASN", kode: "KP.114"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "115 - Hasil Ujian CASN", kode: "KP.115"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "120 - Pengumuman Kelulusan CASN", kode: "KP.120"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "130 - Berkas Tidak Diterima", kode: "KP.130"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "140 - Penetapan NIP", kode: "KP.140"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "150 - Pengangkatan CPNS ke PNS", kode: "KP.150"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "160 - Usul PNS Lebih 2 Tahun", kode: "KP.160"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "170 - SK Kolektif CPNS/PNS", kode: "KP.170"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "200 - Mitra Statistik / PTT", kode: "KP.200"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "311 - Tugas Belajar / Izin Belajar", kode: "KP.311"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "312 - Laporan Pengembangan Diri", kode: "KP.312"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "313 - Sertifikat STTPL", kode: "KP.313"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "321 - Assessment Test Pegawai", kode: "KP.321"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "322 - Mapping Talent Pegawai", kode: "KP.322"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "330 - Sasaran Kinerja Pegawai (SKP)", kode: "KP.330"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "340 - Pakta Integritas Pegawai", kode: "KP.340"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "350 - LHKPN / LHKASN", kode: "KP.350"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "360 - Angka Kredit DUPAK", kode: "KP.360"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "371 - Daftar Hadir Pegawai", kode: "KP.371"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "372 - Rekapitulasi Absensi", kode: "KP.372"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "380 - Hukuman Disiplin Pegawai", kode: "KP.380"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "390 - Satya Lencana & Bintang Jasa", kode: "KP.390"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "400 - Keberatan Pegawai", kode: "KP.400"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "510 - Mutasi Pegawai / Supplier", kode: "KP.510"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "520 - Pertimbangan Teknis BKN", kode: "KP.520"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "531 - Izin Pernikahan / Perceraian", kode: "KP.531"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "532 - Penolakan Izin Cerai", kode: "KP.532"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "533 - Akte Nikah / Cerai", kode: "KP.533"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "534 - Keterangan Meninggal Dunia", kode: "KP.534"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "540 - Usul Kenaikan Pangkat (KP)", kode: "KP.540"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "550 - Jabatan Struktural / Fungsional", kode: "KP.550"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "560 - Perubahan Data Dasar PNS", kode: "KP.560"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "570 - Peninjauan Masa Kerja (PMK)", kode: "KP.570"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "580 - Sidang Baperjakat", kode: "KP.580"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "611 - Kartu Pegawai (Karpeg/KPE/Karis/Karsu)", kode: "KP.611"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "612 - Organisasi Profesi (ISI/KORPRI)", kode: "KP.612"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "613 - Pajak Penghasilan (LP2P)", kode: "KP.613"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "614 - Formulir KP4 Penghasilan", kode: "KP.614"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "620 - Daftar Urut Kepangkatan (DUK)", kode: "KP.620"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "630 - Berkas Perseorangan PNS (SK, NIP, Sumpah)", kode: "KP.630"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "641 - Kepala BPS RI", kode: "KP.641"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "642 - Pejabat Negara Tertentu", kode: "KP.642"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "650 - Surat Tugas / Perintah Dinas", kode: "KP.650"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "661 - Cuti Sakit", kode: "KP.661"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "662 - Cuti Melahirkan / Bersalin", kode: "KP.662"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "663 - Cuti Tahunan", kode: "KP.663"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "664 - Cuti Alasan Penting (CAP)", kode: "KP.664"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "665 - Cuti Luar Tanggungan Negara (CLTN)", kode: "KP.665"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "710 - Layanan Tunjangan Kinerja / Gaji", kode: "KP.710"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "720 - Pemeliharaan Kesehatan Pegawai", kode: "KP.720"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "730 - Layanan Asuransi (Taspen/BPJS)", kode: "KP.730"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "740 - Bantuan Sosial Pegawai", kode: "KP.740"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "750 - Olahraga & Rekreasi Pegawai", kode: "KP.750"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "760 - Pengurusan Jenazah Pegawai", kode: "KP.760"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "770 - Organisasi Non Kedinasan (Korpri/Dharma Wanita)", kode: "KP.770"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "800 - Pemberhentian Tanpa Hak Pensiun", kode: "KP.800"},
+  {kategori: "KP - KEPEGAWAIAN", subklasifikasi: "900 - Penetapan Pensiun PNS & Janda/Duda", kode: "KP.900"}
+];
+
+function buildKlasifikasiDropdown(filterKeyword = '') {
+    const menu = document.getElementById('menuKlasifikasiList');
+    if (!menu) return;
+    menu.innerHTML = '';
+    const kw = filterKeyword.toLowerCase().trim();
+    let totalFound = 0;
+
+    const grouped = {};
+    all509Klasifikasi.forEach(item => {
+        const cat = item.kategori || 'KLASIFIKASI UMUM';
+        if (!grouped[cat]) grouped[cat] = [];
+        if (!kw || item.kode.toLowerCase().includes(kw) || item.subklasifikasi.toLowerCase().includes(kw) || cat.toLowerCase().includes(kw)) {
+            grouped[cat].push(item);
+        }
+    });
+
+    Object.keys(grouped).forEach(catName => {
+        const items = grouped[catName];
+        if (items.length > 0) {
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'dropdown-klasifikasi-header';
+            headerDiv.textContent = catName;
+            menu.appendChild(headerDiv);
+
+            items.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'dropdown-klasifikasi-item';
+                itemDiv.innerHTML = `<span class="fw-bold font-monospace text-primary me-2">${item.kode}</span> <span class="text-dark">${item.subklasifikasi}</span>`;
+                itemDiv.onclick = () => selectKlasifikasi(item.kode, item.subklasifikasi);
+                menu.appendChild(itemDiv);
+                totalFound++;
+            });
+        }
+    });
+
+    if (totalFound === 0) {
+        menu.innerHTML = '<div class="p-3 text-center text-muted small"><i class="bi bi-search me-1"></i> Tidak ada kode klasifikasi yang cocok</div>';
+    }
+}
+
+function openKlasifikasiDropdown() {
+    const menu = document.getElementById('menuKlasifikasiList');
+    buildKlasifikasiDropdown(document.getElementById('searchKlasifikasiInput').value);
+    menu.style.display = 'block';
+}
+
+function toggleKlasifikasiDropdown() {
+    const menu = document.getElementById('menuKlasifikasiList');
+    if (menu.style.display === 'block') {
+        menu.style.display = 'none';
+    } else {
+        openKlasifikasiDropdown();
+        document.getElementById('searchKlasifikasiInput').focus();
+    }
+}
+
+function filterKlasifikasiDropdown() {
+    const kw = document.getElementById('searchKlasifikasiInput').value;
+    buildKlasifikasiDropdown(kw);
+    document.getElementById('menuKlasifikasiList').style.display = 'block';
+}
+
+function selectKlasifikasi(code, label) {
+    document.getElementById('tambahKodeKlasifikasi').value = code;
+    document.getElementById('badgeSelectedKlasifikasi').textContent = `${code} - ${label}`;
+    document.getElementById('badgeSelectedKlasifikasi').className = 'badge bg-primary-subtle text-primary border border-primary-subtle';
+    document.getElementById('searchKlasifikasiInput').value = `${code} - ${label}`;
+    document.getElementById('menuKlasifikasiList').style.display = 'none';
+    calculateNDNumberAuto();
+}
+
+document.addEventListener('click', (e) => {
+    const container = document.querySelector('.dropdown-klasifikasi-container');
+    if (container && !container.contains(e.target)) {
+        const menu = document.getElementById('menuKlasifikasiList');
+        if (menu) menu.style.display = 'none';
+    }
+});
+
+function sortTableND(colIndex, type) {
+    const tbody = document.getElementById('tbodyND');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length === 0 || rows[0].children.length < 5) return;
+
+    const isAsc = !sortDirections[colIndex];
+    sortDirections = {};
+    sortDirections[colIndex] = isAsc;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up sort-icon';
+    });
+
+    const activeIcon = document.getElementById(`sortIcon${colIndex}`);
+    if (activeIcon) {
+        activeIcon.className = `bi bi-arrow-${isAsc ? 'up' : 'down'} sort-icon active`;
+    }
+
+    rows.sort((rowA, rowB) => {
+        let valA = rowA.children[colIndex].textContent.trim();
+        let valB = rowB.children[colIndex].textContent.trim();
+
+        if (type === 'number') {
+            return isAsc ? (parseInt(valA, 10) - parseInt(valB, 10)) : (parseInt(valB, 10) - parseInt(valA, 10));
+        } else if (type === 'date') {
+            const dateA = new Date(valA).getTime() || 0;
+            const dateB = new Date(valB).getTime() || 0;
+            return isAsc ? (dateA - dateB) : (dateB - dateA);
+        } else {
+            return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+    });
+
+    tbody.innerHTML = '';
+    let counter = 1;
+    rows.forEach(r => {
+        if (r.querySelector('.no-col') && r.style.display !== 'none') {
+            r.querySelector('.no-col').textContent = counter++;
+        }
+        tbody.appendChild(r);
+    });
+}
+
+function sortNDByNewestInitial() {
+    const tbody = document.getElementById('tbodyND');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length === 0 || rows[0].children.length < 5) return;
+
+    rows.sort((rowA, rowB) => {
+        const dateA = new Date(rowA.getAttribute('data-tanggal') || '').getTime() || 0;
+        const dateB = new Date(rowB.getAttribute('data-tanggal') || '').getTime() || 0;
+        
+        if (dateB !== dateA) {
+            return dateB - dateA; 
+        }
+        
+        const idA = parseInt(rowA.getAttribute('data-id')) || 0;
+        const idB = parseInt(rowB.getAttribute('data-id')) || 0;
+        return idB - idA; 
+    });
+
+    tbody.innerHTML = '';
+    rows.forEach((r, idx) => {
+        const noCell = r.querySelector('.no-col');
+        if (noCell) noCell.textContent = idx + 1;
+        tbody.appendChild(r);
+    });
+}
+
+function calculateNDNumberAuto() {
+    const tgl = document.getElementById('tambahTanggalND').value;
+    const kodeDeputi = document.getElementById('tambahKodeKedeputian').value;
+    const klasifikasi = document.getElementById('tambahKodeKlasifikasi').value;
+    
+    if (!tgl || !kodeDeputi || !klasifikasi) {
+        document.getElementById('tambahNomorSuratPreview').value = '';
+        return;
+    }
+
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+
+    let maxUrut = 0;
+    existingNDData.forEach(item => {
+        if (item.tanggal_surat === tgl && item.nomor_surat) {
+            const regex = /^B-(\d{2})(\d{2})(\d{2})\//i;
+            const match = item.nomor_surat.match(regex);
+            if (match && match[3]) {
+                const num = parseInt(match[3], 10);
+                if (num > maxUrut) maxUrut = num;
+            }
+        }
+    });
+
+    const nextUrut = maxUrut + 1;
+    const nn = String(nextUrut).padStart(2, '0');
+
+    document.getElementById('tambahNomorSuratPreview').value = `B-${mm}${dd}${nn}/${kodeDeputi}/${klasifikasi}/${yyyy}`;
+    document.getElementById('tambahHiddenUrut').value = nextUrut;
+}
+
+function initTambahND() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('tambahTanggalND').value = today;
+    document.getElementById('tambahKodeKlasifikasi').value = '';
+    document.getElementById('searchKlasifikasiInput').value = '';
+    document.getElementById('tambahNomorSuratPreview').value = '';
+    document.getElementById('badgeSelectedKlasifikasi').textContent = 'Belum Dipilih';
+    document.getElementById('badgeSelectedKlasifikasi').className = 'badge bg-light text-muted border';
+    document.getElementById('tambahKeteranganND').value = '';
+    document.getElementById('tbodyBatchND').innerHTML = '';
+    document.getElementById('boxBatchND').style.display = 'none';
+    buildKlasifikasiDropdown('');
+}
+
+function tambahBarisNDBatch() {
+    const box = document.getElementById('boxBatchND');
+    const tbody = document.getElementById('tbodyBatchND');
+    const klasifikasi = document.getElementById('tambahKodeKlasifikasi').value;
+
+    if (!klasifikasi) {
+        alert('Harap pilih Kode Klasifikasi Arsip terlebih dahulu!');
+        document.getElementById('searchKlasifikasiInput').focus();
+        return;
+    }
+
+    box.style.display = 'block';
+
+    const tgl = document.getElementById('tambahTanggalND').value;
+    const kodeDeputi = document.getElementById('tambahKodeKedeputian').value;
+    const baseUrut = parseInt(document.getElementById('tambahHiddenUrut').value || 1, 10);
+    const urut = baseUrut + tbody.children.length + 1;
+    
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const nn = String(urut).padStart(2, '0');
+    const nomor = `B-${mm}${dd}${nn}/${kodeDeputi}/${klasifikasi}/${yyyy}`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input type="date" class="form-control form-control-sm p-1 border-0" value="${tgl}"></td>
+        <td><input type="text" class="form-control form-control-sm p-1 border-0 font-monospace fw-bold text-primary" value="${nomor}"></td>
+        <td><input type="text" class="form-control form-control-sm p-1 border-0" placeholder="Perihal Nota Dinas..."></td>
+        <td class="text-center"><button type="button" class="btn btn-link text-danger p-0" onclick="this.closest('tr').remove()"><i class="bi bi-x-circle"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+}
+
+async function handleSimpanND(e) {
+    e.preventDefault();
+    const klasifikasi = document.getElementById('tambahKodeKlasifikasi').value;
+
+    if (!klasifikasi) {
+        alert('Harap cari dan pilih Kode Klasifikasi Arsip terlebih dahulu!');
+        document.getElementById('searchKlasifikasiInput').focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnSubmitND');
+    btn.disabled = true;
+
+    const items = [];
+    const tglUtama = document.getElementById('tambahTanggalND').value;
+    const noUtama = document.getElementById('tambahNomorSuratPreview').value;
+    const ketUtama = document.getElementById('tambahKeteranganND').value;
+
+    if (noUtama && tglUtama && ketUtama) {
+        items.push({
+            nomor_surat: noUtama,
+            tanggal_surat: tglUtama,
+            kategori: 'Organik',
+            tujuan: ketUtama,
+            anggaran_kode: '-',
+            penerima: 'BPS Kab. Bangka Tengah',
+            wilayah_tugas: 'Kab. Bangka Tengah',
+            tanggal_kegiatan: tglUtama,
+            penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+        });
+    }
+
+    const batchRows = document.querySelectorAll('#tbodyBatchND tr');
+    batchRows.forEach(tr => {
+        const tgl = tr.children[0].querySelector('input').value;
+        const no = tr.children[1].querySelector('input').value;
+        const ket = tr.children[2].querySelector('input').value;
+        if (no && ket) {
+            items.push({
+                nomor_surat: no,
+                tanggal_surat: tgl || tglUtama,
+                kategori: 'Organik',
+                tujuan: ket,
+                anggaran_kode: '-',
+                penerima: 'BPS Kab. Bangka Tengah',
+                wilayah_tugas: 'Kab. Bangka Tengah',
+                tanggal_kegiatan: tgl || tglUtama,
+                penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+            });
+        }
+    });
+
+    try {
+        const res = await fetch('/surat/nota_dinas/save-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+        const result = await res.json();
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Gagal menyimpan Nota Dinas: ' + (result.message || 'Error'));
+            btn.disabled = false;
+        }
+    } catch(err) {
+        alert('Terjadi kesalahan koneksi server.');
+        btn.disabled = false;
+    }
+}
+
+function editND(data) {
+    document.getElementById('editNDId').value = data.id;
+    document.getElementById('editNDNomor').value = data.nomor_surat;
+    document.getElementById('editNDTanggal').value = data.tanggal_surat;
+    document.getElementById('editNDKeterangan').value = data.tujuan || data.keterangan || '';
+    document.getElementById('searchEditKlasifikasiInput').value = ''; 
+    new bootstrap.Modal(document.getElementById('modalEditND')).show();
+}
+
+function handleUpdateND(e) {
+    e.preventDefault();
+    const id = document.getElementById('editNDId').value;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/nota_dinas/edit/${id}`;
+
+    const fields = {
+        nomor_surat: document.getElementById('editNDNomor').value,
+        tanggal_surat: document.getElementById('editNDTanggal').value,
+        kategori: 'Organik',
+        penerima: 'BPS Kab. Bangka Tengah',
+        tujuan: document.getElementById('editNDKeterangan').value,
+        wilayah_tugas: 'Kab. Bangka Tengah',
+        anggaran_kode: '-',
+        tanggal_kegiatan: document.getElementById('editNDTanggal').value,
+        penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function konfirmasiHapusND(id, nomor) {
+    targetDeleteNDId = id;
+    document.getElementById('deletePromptTitleND').textContent = `Hapus Nota Dinas nomor "${nomor}"?`;
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteND')).show();
+}
+
+document.getElementById('btnExecuteDeleteND').addEventListener('click', () => {
+    if (!targetDeleteNDId) return;
+    const btn = document.getElementById('btnExecuteDeleteND');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/nota_dinas/delete/${targetDeleteNDId}`;
+    document.body.appendChild(form);
+    form.submit();
+});
+
+function toggleSelectAllND(master) {
+    document.querySelectorAll('.nd-item-check').forEach(cb => cb.checked = master.checked);
+    updateDeleteSelectedBtn();
+}
+
+function updateDeleteSelectedBtn() {
+    const checkedBoxes = document.querySelectorAll('.nd-item-check:checked');
+    const btn = document.getElementById('btnDeleteSelected');
+    const badge = document.getElementById('selectedCountBadge');
+    if (checkedBoxes.length > 0) {
+        btn.style.display = '';
+        badge.textContent = checkedBoxes.length;
+    } else {
+        btn.style.display = 'none';
+    }
+}
+
+async function deleteSelectedND() {
+    const checkedBoxes = Array.from(document.querySelectorAll('.nd-item-check:checked'));
+    const ids = checkedBoxes.map(cb => parseInt(cb.value, 10));
+    if (ids.length === 0) return;
+
+    if (confirm(`Yakin ingin menghapus ${ids.length} data Nota Dinas terpilih?`)) {
+        try {
+            const res = await fetch('/surat/nota_dinas/delete-multiple', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids })
+            });
+            const result = await res.json();
+            if (result.success) {
+                window.location.reload();
+            } else {
+                alert('Gagal menghapus data: ' + result.message);
+            }
+        } catch (e) {
+            alert('Terjadi kesalahan saat menghapus data.');
+        }
+    }
+}
+
+function konfirmasiResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    if (input) {
+        input.value = '';
+        input.classList.remove('is-invalid');
+    }
+    if (err) err.classList.add('d-none');
+    
+    const modalEl = document.getElementById('modalConfirmResetFilter');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    setTimeout(() => { if (input) input.focus(); }, 300);
+}
+
+function handleResetEnter(e) {
+    if (e.key === 'Enter') {
+        executeResetFilter();
+    }
+}
+
+async function executeResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    const pass = input ? input.value.trim() : '';
+
+    if (pass !== '0000') {
+        if (input) input.classList.add('is-invalid');
+        if (err) {
+            err.textContent = 'Sandi keamanan salah!';
+            err.classList.remove('d-none');
+        }
+        if (input) input.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnProsesResetND');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mereset...';
+    }
+
+    try {
+        const res = await fetch('/surat/nota_dinas/reset-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pass })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            window.location.href = '/surat/nota_dinas?msg=Seluruh+data+Nota+Dinas+berhasil+dikosongkan';
+        } else {
+            if (err) {
+                err.textContent = result.message || 'Gagal reset data';
+                err.classList.remove('d-none');
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Reset Semua';
+            }
+        }
+    } catch (e) {
+        window.location.reload();
+    }
+}
+
+function filterNDTable() {
+    const kw = (document.getElementById('searchKeyword').value || '').toLowerCase();
+    const bln = document.getElementById('filterBulan').value || '';
+    const thn = document.getElementById('filterTahun').value || '';
+    const rows = document.querySelectorAll('#tbodyND tr');
+    let counter = 1;
+
+    rows.forEach(r => {
+        if (r.children.length < 5) return;
+        const noText = r.children[2] ? r.children[2].textContent.toLowerCase() : '';
+        const descText = r.children[3] ? r.children[3].textContent.toLowerCase() : '';
+        const tglText = r.children[4] ? r.children[4].textContent.trim() : '';
+
+        let matchKw = noText.includes(kw) || descText.includes(kw);
+        let matchBln = true;
+        let matchThn = true;
+
+        if (tglText && bln) matchBln = tglText.split('-')[1] === bln;
+        if (tglText && thn) matchThn = tglText.startsWith(thn);
+
+        if (matchKw && matchBln && matchThn) {
+            r.style.display = '';
+            if (r.querySelector('.no-col')) r.querySelector('.no-col').textContent = counter++;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+}
+
+function resetNDFilter() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('filterBulan').value = '';
+    document.getElementById('filterTahun').value = '2026';
+    filterNDTable();
+}
+
+function exportNDExcel() {
+    window.location.href = '/surat/nota_dinas/export-excel';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    sortNDByNewestInitial();
+    buildKlasifikasiDropdown('');
+});
+</script>
+
+<%- include('footer.ejs') %>

@@ -1,0 +1,772 @@
+<%- include('header') %>
+
+<!-- Library SheetJS untuk Template & Export Excel di Browser -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- Header Judul & Tombol Aksi -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0 text-dark">Manajemen Pegawai & Mitra</h3>
+        <small class="text-muted">Total terdaftar: <strong><%= pegawai.length %></strong> orang (<span id="countFiltered"><%= pegawai.length %></span> tampil)</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-success btn-sm shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalImportExcel">
+            <i class="bi bi-file-earmark-excel me-1"></i> Import Excel
+        </button>
+        <a href="/pegawai/export-excel" class="btn btn-success btn-sm fw-semibold">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i> Export Excel
+        </a>
+        <button class="btn btn-primary btn-sm shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalTambahBatch">
+            <i class="bi bi-plus-square me-1"></i> Tambah Banyak
+        </button>
+        <button class="btn btn-tambah btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTambahPegawai">
+            <i class="bi bi-person-plus-fill me-1"></i> + 1 Orang
+        </button>
+    </div>
+</div>
+
+<!-- Toolbar Atas: Pilih Data (Kiri) & Global Search Tunggal (Kanan) -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" id="btnToggleSelectMode" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" onclick="toggleSelectMode()">
+            <i class="bi bi-check2-square me-1"></i> <span id="labelSelectMode">Pilih Data</span>
+        </button>
+        <button type="button" id="btnHapusTerpilih" class="btn btn-danger btn-sm shadow-sm fw-semibold d-none" onclick="konfirmasiHapusBanyak()">
+            <i class="bi bi-trash me-1"></i> Hapus Terpilih (<span id="jumlahDipilih">0</span>)
+        </button>
+    </div>
+    
+    <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-semibold">Cari:</span>
+        <div style="width: 260px;">
+            <input type="text" id="globalSearchInput" class="form-control search-control-emonev" placeholder="Cari data..." onkeyup="filterGlobalTable()">
+        </div>
+    </div>
+</div>
+
+<!-- Container Card Tabel -->
+<div class="table-container-card">
+    <div class="table-responsive" style="max-height: 650px;">
+        <table class="table table-emonev mb-0 align-middle" id="tablePegawai" style="font-size: 0.8rem;">
+            <thead class="sticky-top">
+                <tr>
+                    <th class="col-checkbox d-none text-center" style="width: 40px;">
+                        <input type="checkbox" id="checkAll" class="form-check-input" onchange="toggleSelectAll(this)">
+                    </th>
+                    <th style="width: 45px;" class="text-center">No</th>
+                    
+                    <!-- Nama -->
+                    <th>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Nama</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTable(2, 'asc')"><i class="bi bi-sort-alpha-down me-2 text-muted"></i>Urutkan A &rarr; Z</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTable(2, 'desc')"><i class="bi bi-sort-alpha-up-alt me-2 text-muted"></i>Urutkan Z &rarr; A</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- Jabatan -->
+                    <th>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Jabatan</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTable(3, 'asc')"><i class="bi bi-sort-alpha-down me-2 text-muted"></i>Urutkan A &rarr; Z</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTable(3, 'desc')"><i class="bi bi-sort-alpha-up-alt me-2 text-muted"></i>Urutkan Z &rarr; A</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- NIP -->
+                    <th style="width: 155px;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>NIP</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTable(4, 'asc')"><i class="bi bi-sort-numeric-down me-2 text-muted"></i>Urutkan Terkecil</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTable(4, 'desc')"><i class="bi bi-sort-numeric-up-alt me-2 text-muted"></i>Urutkan Terbesar</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- No. Rekening -->
+                    <th style="width: 135px;">No. Rekening</th>
+
+                    <!-- No. HP -->
+                    <th style="width: 110px;">No. HP</th>
+
+                    <!-- Golongan -->
+                    <th style="width: 75px;" class="text-center">Gol</th>
+
+                    <!-- Pangkat -->
+                    <th style="width: 110px;">Pangkat</th>
+
+                    <!-- Status -->
+                    <th style="width: 90px;" class="text-center">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Status</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none" data-bs-toggle="dropdown">
+                                    <i class="bi bi-funnel-fill small text-primary"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 p-2" style="min-width: 140px;">
+                                    <li><h6 class="dropdown-header px-1">Filter Status</h6></li>
+                                    <li><button class="dropdown-item rounded" onclick="filterByStatus('')">Semua</button></li>
+                                    <li><button class="dropdown-item rounded text-primary fw-semibold" onclick="filterByStatus('Organik')">Organik</button></li>
+                                    <li><button class="dropdown-item rounded text-warning-emphasis fw-semibold" onclick="filterByStatus('Mitra')">Mitra</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- Asal -->
+                    <th style="width: 90px;">Asal</th>
+
+                    <!-- Satker -->
+                    <th style="width: 140px;">Satker</th>
+
+                    <th style="width: 75px;" class="text-center">Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyPegawai">
+                <% if (pegawai.length === 0) { %>
+                    <tr id="emptyRow">
+                        <td colspan="13" class="text-center text-muted py-5">
+                            Belum ada data pegawai atau mitra.
+                        </td>
+                    </tr>
+                <% } else { %>
+                    <% pegawai.forEach((p, idx) => { %>
+                        <tr class="row-data" data-id="<%= p.id %>">
+                            <td class="text-center col-checkbox d-none">
+                                <input type="checkbox" class="form-check-input check-row" value="<%= p.id %>" onchange="updateSelectedCount()">
+                            </td>
+                            <td class="text-center fw-semibold text-muted col-no"><%= idx + 1 %></td>
+                            <td class="fw-bold text-dark col-nama"><%= p.nama %></td>
+                            <td class="col-jabatan text-secondary"><%= p.jabatan %></td>
+                            <td class="font-monospace text-center col-nip text-muted"><%= p.nip %></td>
+                            <td class="font-monospace text-center col-no-rek text-secondary"><%= p.no_rek || '-' %></td>
+                            <td class="font-monospace text-center col-no-hp text-secondary"><%= p.no_hp || '-' %></td>
+                            <td class="text-center col-golongan text-secondary"><%= p.golongan %></td>
+                            <td class="col-pangkat text-secondary"><%= p.pangkat %></td>
+                            <td class="text-center col-status">
+                                <% if (p.status === 'Mitra') { %>
+                                    <span class="badge-mitra">Mitra</span>
+                                <% } else { %>
+                                    <span class="badge-organik">Organik</span>
+                                <% } %>
+                            </td>
+                            <td class="col-asal text-dark small fw-semibold"><%= p.asal || 'Koba' %></td>
+                            <td class="col-satker text-secondary small"><%= p.satker || 'BPS Kabupaten Bangka Tengah' %></td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-outline-secondary py-0 px-1 border-0" onclick='openEditModal(<%- JSON.stringify(p) %>)' title="Edit">
+                                    <i class="bi bi-pencil-square text-secondary fs-6"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" onclick='konfirmasiHapusSatu(<%= p.id %>, <%- JSON.stringify(p.nama) %>)' title="Hapus">
+                                    <i class="bi bi-trash text-danger fs-6"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <% }) %>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS -->
+<div class="modal fade" id="modalConfirmDelete" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitle">Hapus Data Pegawai?</p>
+                <p class="text-muted small mb-0" id="deletePromptSubtitle">Data yang dihapus tidak dapat dikembalikan.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDelete">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ALERT MESSAGE -->
+<div class="modal fade" id="modalAlertMessage" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 360px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-info-circle-fill text-primary me-2"></i>Pemberitahuan</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <p class="mb-0 fw-semibold text-secondary" id="textAlertContent"><%= alert || '' %></p>
+            </div>
+            <div class="modal-footer border-0 py-2 justify-content-center">
+                <button type="button" class="btn btn-primary btn-sm px-4 fw-bold" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 1: Import Excel -->
+<div class="modal fade" id="modalImportExcel" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form action="/pegawai/import-excel" method="POST" enctype="multipart/form-data" onsubmit="handleImportSubmit(this)">
+                <div class="modal-header bg-light border-bottom border-light py-2">
+                    <h6 class="modal-title fw-bold text-success"><i class="bi bi-file-earmark-excel me-1"></i> Import Data dari File Excel</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (<code>.xlsx</code> / <code>.xls</code>):</span>
+                        <button type="button" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm" style="font-size: 0.76rem;" onclick="downloadTemplatePegawaiClient()">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pilih File Excel:</label>
+                        <input type="file" name="excel_file" class="form-control form-control-sm" accept=".xlsx, .xls, .csv" required>
+                    </div>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">
+                        Struktur kolom: <strong>Nama, Jabatan, NIP, No. Rekening, No. HP, Golongan, Pangkat, Status, Asal, Satker</strong>
+                    </small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-link btn-sm text-primary text-decoration-none p-0" onclick="downloadTemplatePegawaiClient()">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold px-4" id="btnSubmitImport">Upload & Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Tambah Batch Multi-Row -->
+<div class="modal fade" id="modalTambahBatch" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2">
+                <h6 class="modal-title fw-bold text-primary"><i class="bi bi-plus-square me-1"></i> Tambah Banyak Pegawai / Mitra Sekaligus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="small text-muted">Isi baris di bawah, Anda bisa menambah baris sebanyak yang diinginkan:</span>
+                    <button type="button" class="btn btn-sm btn-outline-dark" onclick="addBatchRow()">+ Tambah Baris</button>
+                </div>
+                <div class="table-responsive border rounded">
+                    <table class="table table-sm table-bordered mb-0 align-middle" id="tableBatch" style="font-size: 0.8rem;">
+                        <thead class="table-light text-center">
+                            <tr>
+                                <th style="width: 35px;">#</th>
+                                <th>Nama Lengkap</th>
+                                <th>Jabatan</th>
+                                <th style="width: 130px;">NIP</th>
+                                <th style="width: 120px;">No. Rekening</th>
+                                <th style="width: 100px;">No. HP</th>
+                                <th style="width: 65px;">Gol</th>
+                                <th style="width: 90px;">Pangkat</th>
+                                <th style="width: 85px;">Status</th>
+                                <th style="width: 90px;">Asal</th>
+                                <th style="width: 120px;">Satker</th>
+                                <th style="width: 40px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyBatch"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold px-4" id="btnSimpanBatch" onclick="submitBatchData()">Simpan Semua Baris</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 3: Tambah 1 Orang -->
+<div class="modal fade" id="modalTambahPegawai" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form action="/pegawai/add" method="POST">
+                <div class="modal-header bg-light border-bottom border-light py-2">
+                    <h6 class="modal-title fw-bold">Tambah Data 1 Pegawai / Mitra</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Lengkap & Gelar <span class="text-danger">*</span></label>
+                        <input type="text" name="nama" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Jabatan</label>
+                        <input type="text" name="jabatan" class="form-control form-control-sm" placeholder="Contoh: Statistisi Ahli Pertama BPS Kabupaten Bangka Tengah" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">NIP</label>
+                            <input type="text" name="nip" class="form-control form-control-sm" placeholder="Isi - jika mitra" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">No. Rekening</label>
+                            <input type="text" name="no_rek" class="form-control form-control-sm" placeholder="Nomor Rekening Bank">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">No. HP / WhatsApp</label>
+                            <input type="text" name="no_hp" class="form-control form-control-sm" placeholder="Contoh: 0812xxxx">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Golongan</label>
+                            <input type="text" name="golongan" class="form-control form-control-sm" placeholder="III/a atau -">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Pangkat</label>
+                            <input type="text" name="pangkat" class="form-control form-control-sm" placeholder="Penata Muda">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Status Pegawai</label>
+                            <select name="status" class="form-select form-select-sm" required>
+                                <option value="Organik">Organik (ASN / Pegawai BPS)</option>
+                                <option value="Mitra">Mitra (Mitra Statistik)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Asal</label>
+                            <input type="text" name="asal" class="form-control form-control-sm" value="Koba" placeholder="Contoh: Koba">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Satuan Kerja (Satker)</label>
+                        <input type="text" name="satker" class="form-control form-control-sm" value="BPS Kabupaten Bangka Tengah" placeholder="Contoh: BPS Kabupaten Bangka Tengah">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Simpan Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 4: Edit Pegawai -->
+<div class="modal fade" id="modalEditPegawai" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formEditPegawai" method="POST">
+                <div class="modal-header bg-light border-bottom border-light py-2">
+                    <h6 class="modal-title fw-bold">Edit Data Pegawai / Mitra</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Lengkap & Gelar <span class="text-danger">*</span></label>
+                        <input type="text" name="nama" id="editNama" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Jabatan</label>
+                        <input type="text" name="jabatan" id="editJabatan" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">NIP</label>
+                            <input type="text" name="nip" id="editNip" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">No. Rekening</label>
+                            <input type="text" name="no_rek" id="editNoRek" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">No. HP / WhatsApp</label>
+                            <input type="text" name="no_hp" id="editNoHp" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Golongan</label>
+                            <input type="text" name="golongan" id="editGolongan" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Pangkat</label>
+                            <input type="text" name="pangkat" id="editPangkat" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Status Pegawai</label>
+                            <select name="status" id="editStatus" class="form-select form-select-sm" required>
+                                <option value="Organik">Organik (ASN / Pegawai BPS)</option>
+                                <option value="Mitra">Mitra (Mitra Statistik)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Asal</label>
+                            <input type="text" name="asal" id="editAsal" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Satuan Kerja (Satker)</label>
+                        <input type="text" name="satker" id="editSatker" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Update Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let isSelectMode = false;
+let currentStatusFilter = '';
+let targetDeleteType = 'single';
+let singleDeleteId = null;
+
+// 1. Pop-up Modal Alert
+document.addEventListener('DOMContentLoaded', () => {
+    const alertMsg = "<%= alert || '' %>";
+    if (alertMsg && alertMsg.trim() !== '') {
+        const modalAlert = new bootstrap.Modal(document.getElementById('modalAlertMessage'));
+        modalAlert.show();
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+});
+
+// 2. Mode Pilih / Centang Interaktif
+function toggleSelectMode() {
+    isSelectMode = !isSelectMode;
+    const colCheckboxes = document.querySelectorAll('.col-checkbox');
+    const label = document.getElementById('labelSelectMode');
+    const btnMode = document.getElementById('btnToggleSelectMode');
+    const btnHapus = document.getElementById('btnHapusTerpilih');
+
+    if (isSelectMode) {
+        colCheckboxes.forEach(el => el.classList.remove('d-none'));
+        label.textContent = 'Batal Pilih';
+        btnMode.classList.remove('btn-outline-secondary');
+        btnMode.classList.add('btn-secondary');
+    } else {
+        colCheckboxes.forEach(el => el.classList.add('d-none'));
+        label.textContent = 'Pilih Data';
+        btnMode.classList.remove('btn-secondary');
+        btnMode.classList.add('btn-outline-secondary');
+        btnHapus.classList.add('d-none');
+        document.getElementById('checkAll').checked = false;
+        document.querySelectorAll('.check-row').forEach(cb => cb.checked = false);
+        document.getElementById('jumlahDipilih').textContent = '0';
+    }
+}
+
+function toggleSelectAll(master) {
+    const checkboxes = document.querySelectorAll('.check-row');
+    checkboxes.forEach(cb => {
+        const row = cb.closest('tr');
+        if (row && row.style.display !== 'none') {
+            cb.checked = master.checked;
+        }
+    });
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const selected = document.querySelectorAll('.check-row:checked');
+    const btnHapus = document.getElementById('btnHapusTerpilih');
+    const spanJumlah = document.getElementById('jumlahDipilih');
+
+    spanJumlah.textContent = selected.length;
+    if (selected.length > 0 && isSelectMode) {
+        btnHapus.classList.remove('d-none');
+    } else {
+        btnHapus.classList.add('d-none');
+    }
+}
+
+// 3. Konfirmasi Hapus Menggunakan Pop-Up Modal Halus
+function konfirmasiHapusSatu(id, nama) {
+    targetDeleteType = 'single';
+    singleDeleteId = id;
+    
+    document.getElementById('deletePromptTitle').textContent = `Hapus data "${nama}"?`;
+    document.getElementById('deletePromptSubtitle').textContent = 'Data pegawai/mitra ini akan dihapus permanen dari sistem.';
+    
+    new bootstrap.Modal(document.getElementById('modalConfirmDelete')).show();
+}
+
+function konfirmasiHapusBanyak() {
+    const selected = document.querySelectorAll('.check-row:checked');
+    if (selected.length === 0) return;
+    
+    targetDeleteType = 'multiple';
+    
+    document.getElementById('deletePromptTitle').textContent = `Hapus ${selected.length} data terpilih?`;
+    document.getElementById('deletePromptSubtitle').textContent = 'Semua data yang dipilih akan dihapus permanen dari sistem.';
+    
+    new bootstrap.Modal(document.getElementById('modalConfirmDelete')).show();
+}
+
+// Eksekusi Tombol Hapus Pada Modal
+document.getElementById('btnExecuteDelete').addEventListener('click', async () => {
+    const btn = document.getElementById('btnExecuteDelete');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    if (targetDeleteType === 'single') {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/pegawai/delete/${singleDeleteId}`;
+        document.body.appendChild(form);
+        form.submit();
+    } else {
+        const selected = document.querySelectorAll('.check-row:checked');
+        const ids = Array.from(selected).map(cb => cb.value);
+
+        try {
+            const res = await fetch('/pegawai/delete-multiple', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ ids })
+            });
+            const result = await res.json();
+            
+            const modalEl = document.getElementById('modalConfirmDelete');
+            const modalInstance = bootstrap.Modal.getInstance(modalEl);
+            if (modalInstance) modalInstance.hide();
+
+            if (result.success) {
+                window.location.href = '/pegawai?msg=' + encodeURIComponent(result.count + ' data berhasil dihapus');
+            } else {
+                window.location.href = '/pegawai?msg=Gagal+menghapus+data';
+            }
+        } catch (err) {
+            window.location.href = '/pegawai?msg=Data+berhasil+diperbarui';
+        }
+    }
+});
+
+function handleImportSubmit(form) {
+    const btn = document.getElementById('btnSubmitImport');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengimpor...';
+    }
+}
+
+// 4. Global Search Tunggal di Kanan Atas
+function filterGlobalTable() {
+    const query = document.getElementById('globalSearchInput').value.toLowerCase();
+    const rows = document.querySelectorAll('.row-data');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const textRow = row.textContent.toLowerCase();
+        const statusText = row.querySelector('.col-status').textContent.trim();
+
+        const matchQuery = textRow.includes(query);
+        const matchStatus = (currentStatusFilter === '' || statusText === currentStatusFilter);
+
+        if (matchQuery && matchStatus) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    document.getElementById('countFiltered').textContent = visibleCount;
+}
+
+// 5. Filter Status
+function filterByStatus(status) {
+    currentStatusFilter = status;
+    filterGlobalTable();
+}
+
+// 6. Sorting Kolom Ascending / Descending
+function sortTable(columnIndex, order) {
+    const tbody = document.getElementById('tbodyPegawai');
+    const rows = Array.from(tbody.querySelectorAll('.row-data'));
+
+    rows.sort((a, b) => {
+        const valA = a.children[columnIndex].textContent.trim().toLowerCase();
+        const valB = b.children[columnIndex].textContent.trim().toLowerCase();
+
+        if (order === 'asc') {
+            return valA.localeCompare(valB, undefined, { numeric: true });
+        } else {
+            return valB.localeCompare(valA, undefined, { numeric: true });
+        }
+    });
+
+    rows.forEach((row, idx) => {
+        row.querySelector('.col-no').textContent = idx + 1;
+        tbody.appendChild(row);
+    });
+}
+
+// 7. Modal Edit & Batch Multi-Row
+function openEditModal(p) {
+    document.getElementById('formEditPegawai').action = `/pegawai/edit/${p.id}`;
+    document.getElementById('editNama').value = p.nama || '';
+    document.getElementById('editJabatan').value = p.jabatan || '';
+    document.getElementById('editNip').value = p.nip || '';
+    document.getElementById('editNoRek').value = p.no_rek || '';
+    document.getElementById('editNoHp').value = p.no_hp || '';
+    document.getElementById('editGolongan').value = p.golongan || '';
+    document.getElementById('editPangkat').value = p.pangkat || '';
+    document.getElementById('editStatus').value = p.status || 'Organik';
+    document.getElementById('editAsal').value = p.asal || 'Koba';
+    document.getElementById('editSatker').value = p.satker || 'BPS Kabupaten Bangka Tengah';
+    new bootstrap.Modal(document.getElementById('modalEditPegawai')).show();
+}
+
+let batchRowCount = 0;
+function addBatchRow() {
+    batchRowCount++;
+    const tbody = document.getElementById('tbodyBatch');
+    const tr = `
+        <tr id="rowBatch_${batchRowCount}">
+            <td class="text-center fw-bold small">${batchRowCount}</td>
+            <td><input type="text" class="form-control form-control-sm batch-nama" placeholder="Nama..." required></td>
+            <td><input type="text" class="form-control form-control-sm batch-jabatan" placeholder="Jabatan..." value="Mitra BPS Kabupaten Bangka Tengah"></td>
+            <td><input type="text" class="form-control form-control-sm batch-nip" placeholder="NIP / -" value="-"></td>
+            <td><input type="text" class="form-control form-control-sm batch-rek" placeholder="No. Rek..."></td>
+            <td><input type="text" class="form-control form-control-sm batch-hp" placeholder="No. HP..."></td>
+            <td><input type="text" class="form-control form-control-sm batch-gol" placeholder="Gol..." value="-"></td>
+            <td><input type="text" class="form-control form-control-sm batch-pangkat" placeholder="Pangkat..." value="-"></td>
+            <td>
+                <select class="form-select form-select-sm batch-status">
+                    <option value="Mitra" selected>Mitra</option>
+                    <option value="Organik">Organik</option>
+                </select>
+            </td>
+            <td><input type="text" class="form-control form-control-sm batch-asal" placeholder="Asal..." value="Koba"></td>
+            <td><input type="text" class="form-control form-control-sm batch-satker" placeholder="Satker..." value="BPS Kabupaten Bangka Tengah"></td>
+            <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeBatchRow(${batchRowCount})"><i class="bi bi-x"></i></button>
+            </td>
+        </tr>
+    `;
+    tbody.insertAdjacentHTML('beforeend', tr);
+}
+
+function removeBatchRow(id) {
+    const row = document.getElementById(`rowBatch_${id}`);
+    if (row) row.remove();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    for (let i = 0; i < 3; i++) {
+        addBatchRow();
+    }
+});
+
+async function submitBatchData() {
+    const rows = document.querySelectorAll('#tbodyBatch tr');
+    const items = [];
+
+    rows.forEach(tr => {
+        const nama = tr.querySelector('.batch-nama')?.value.trim();
+        if (nama) {
+            items.push({
+                nama: nama,
+                jabatan: tr.querySelector('.batch-jabatan')?.value.trim() || '-',
+                nip: tr.querySelector('.batch-nip')?.value.trim() || '-',
+                no_rek: tr.querySelector('.batch-rek')?.value.trim() || '-',
+                no_hp: tr.querySelector('.batch-hp')?.value.trim() || '-',
+                golongan: tr.querySelector('.batch-gol')?.value.trim() || '-',
+                pangkat: tr.querySelector('.batch-pangkat')?.value.trim() || '-',
+                status: tr.querySelector('.batch-status')?.value || 'Mitra',
+                asal: tr.querySelector('.batch-asal')?.value.trim() || 'Koba',
+                satker: tr.querySelector('.batch-satker')?.value.trim() || 'BPS Kabupaten Bangka Tengah'
+            });
+        }
+    });
+
+    if (items.length === 0) {
+        alert('Silakan isi minimal 1 baris nama.');
+        return;
+    }
+
+    const btn = document.getElementById('btnSimpanBatch');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+
+    try {
+        const res = await fetch('/pegawai/add-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+        const result = await res.json();
+        if (result.success) {
+            window.location.href = '/pegawai?msg=' + encodeURIComponent(result.message);
+        } else {
+            alert('Gagal: ' + result.message);
+            btn.disabled = false;
+            btn.textContent = 'Simpan Semua Baris';
+        }
+    } catch (err) {
+        alert('Terjadi kesalahan jaringan.');
+        btn.disabled = false;
+        btn.textContent = 'Simpan Semua Baris';
+    }
+}
+
+// 8. Download Template Excel via Browser
+function downloadTemplatePegawaiClient() {
+    const templateData = [
+        {
+            'Nama': 'Ghaffar Ismail, S.Tr.Stat.',
+            'Jabatan': 'Pranata Komputer Ahli Pertama BPS Kabupaten Bangka Tengah',
+            'NIP': '200005222026031001',
+            'No. Rekening': '1234567890',
+            'No. HP': '081234567890',
+            'Golongan': 'III/a',
+            'Pangkat': 'Penata Muda',
+            'Status': 'Organik',
+            'Asal': 'Koba',
+            'Satker': 'BPS Kabupaten Bangka Tengah'
+        }
+    ];
+
+    const worksheet = XLSX.utils.json_to_sheet(templateData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template_Pegawai');
+    XLSX.writeFile(workbook, 'Template_Import_Pegawai.xlsx');
+}
+</script>
+
+<%- include('footer') %>

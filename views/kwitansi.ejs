@@ -1,0 +1,710 @@
+<%- include('header') %>
+
+<!-- Library html2canvas & jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<%
+    const safeSpdList = (typeof spdList !== 'undefined' && Array.isArray(spdList)) ? spdList : [];
+    const safeSuratTugasList = (typeof suratTugasList !== 'undefined' && Array.isArray(suratTugasList)) ? suratTugasList : [];
+    const safePegawaiList = (typeof pegawaiList !== 'undefined' && Array.isArray(pegawaiList)) ? pegawaiList : [];
+    const currentJenis = (typeof selectedJenis !== 'undefined') ? selectedJenis : 'rincian_biaya';
+%>
+
+<style>
+/* Styling F4 Document Sesuai Acuan Presisi */
+.f4-document-page {
+    width: 210mm;
+    height: 330mm;
+    min-height: 330mm;
+    max-height: 330mm;
+    padding: 1.4cm 1.8cm 1.4cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 20px auto;
+    font-family: 'Calibri', Arial, sans-serif;
+    color: #000000;
+    font-size: 11pt;
+    line-height: 1.4;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.doc-title-main {
+    text-align: center;
+    font-weight: bold;
+    font-size: 14pt;
+    margin-bottom: 15px;
+    letter-spacing: 0.5px;
+    text-decoration: underline;
+}
+
+/* Tabel dengan Kolom Keterangan dan Rp. merapat ke kiri, nominal kanan */
+.table-kwitansi-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+    margin-top: 10px;
+    margin-bottom: 0px;
+}
+.table-kwitansi-grid th {
+    border: 0.75px solid #000000;
+    padding: 6px 8px;
+    vertical-align: middle;
+    background-color: #f2f2f2;
+}
+.table-kwitansi-grid td {
+    border-left: 0.75px solid #000000;
+    border-right: 0.75px solid #000000;
+    border-top: none;
+    border-bottom: none;
+    padding: 6px 8px;
+    vertical-align: top;
+    line-height: 1.35;
+}
+.table-kwitansi-grid tr.tr-jumlah td {
+    border-top: 0.75px solid #000000;
+    border-bottom: 0.75px solid #000000;
+    font-weight: bold;
+    padding: 6px 8px;
+}
+</style>
+
+<!-- Header & Title -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0 text-dark">Generate Kwitansi & Rincian Biaya</h3>
+        <small class="text-muted">Pilih jenis dokumen dan sesuaikan rincian nominal biaya di bawah.</small>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-semibold">Zoom Preview:</span>
+        <button class="btn btn-outline-secondary btn-sm px-2 py-0" onclick="adjustZoom(-0.1)"><i class="bi bi-zoom-out"></i></button>
+        <button class="btn btn-outline-secondary btn-sm px-2 py-0" onclick="resetZoom()"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button class="btn btn-outline-secondary btn-sm px-2 py-0" onclick="adjustZoom(0.1)"><i class="bi bi-zoom-in"></i></button>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- PANEL KIRI: FILTER & INPUT NOMINAL INTERAKTIF -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body p-3">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-muted mb-1">1. Pilih Jenis Dokumen:</label>
+                    <select id="selectJenisKwitansi" class="form-select form-select-sm fw-bold text-primary" onchange="changeJenisDokumen(this)">
+                        <% jenisList.forEach(j => { %>
+                            <option value="<%= j.key %>" <%= currentJenis === j.key ? 'selected' : '' %>><%= j.name %></option>
+                        <% }) %>
+                    </select>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold text-muted mb-1">Tahun:</label>
+                        <select id="filterTahun" class="form-select form-select-sm" onchange="renderDataList()">
+                            <option value="" selected>Semua</option>
+                            <option value="2026" selected>2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label small fw-semibold text-muted mb-1">Cari Nomor / Nama:</label>
+                        <input type="text" id="searchKeyword" class="form-control form-control-sm" placeholder="Cari..." onkeyup="renderDataList()">
+                    </div>
+                </div>
+
+                <!-- FORM INPUT NOMINAL BIAYA 1 S.D 5 -->
+                <div class="border rounded p-2 bg-light mb-3">
+                    <h6 class="small fw-bold text-secondary mb-2"><i class="bi bi-calculator me-1"></i> Atur Nominal Rincian Biaya (Rp):</h6>
+                    <div class="mb-1">
+                        <label class="form-label" style="font-size: 0.75rem;">1. Transport/Tiket/Bandara:</label>
+                        <input type="number" id="inputBiaya1" class="form-control form-control-sm font-monospace" value="250000" oninput="triggerRecalculate()">
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label" style="font-size: 0.75rem;">2. Uang Harian FullBoard:</label>
+                        <input type="number" id="inputBiaya2" class="form-control form-control-sm font-monospace" value="0" oninput="triggerRecalculate()">
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label" style="font-size: 0.75rem;">3. Uang Harian (1 Hari):</label>
+                        <input type="number" id="inputBiaya3" class="form-control form-control-sm font-monospace" value="400000" oninput="triggerRecalculate()">
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label" style="font-size: 0.75rem;">4. Biaya Penginapan:</label>
+                        <input type="number" id="inputBiaya4" class="form-control form-control-sm font-monospace" value="0" oninput="triggerRecalculate()">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" style="font-size: 0.75rem;">5. Transport Lokal Dalam Kota:</label>
+                        <input type="number" id="inputBiaya5" class="form-control form-control-sm font-monospace" value="0" oninput="triggerRecalculate()">
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="checkAllMaster" onchange="toggleMasterCheck(this)">
+                        <label class="form-check-label small fw-semibold" for="checkAllMaster">Pilih Semua</label>
+                    </div>
+                    <small class="text-muted" id="selectedCountText">0 terpilih</small>
+                </div>
+
+                <!-- List Box Data -->
+                <div class="border rounded p-2 bg-light" style="max-height: 300px; overflow-y: auto;" id="containerDataList">
+                    <!-- Dinamis terisi via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL KANAN: LIVE PREVIEW & DOWNLOAD -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                <span class="small fw-bold text-primary"><i class="bi bi-file-earmark-text me-1"></i> Pratinjau Dokumen F4:</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary" id="previewPageBadge">0 Halaman</span>
+                    <button type="button" class="btn btn-outline-primary btn-sm fw-bold shadow-sm" id="btnDownloadWord" onclick="downloadKwitansiWord()" disabled>
+                        <i class="bi bi-file-earmark-word-fill me-1"></i> Download Word
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm fw-bold shadow-sm" id="btnDownloadPDF" onclick="downloadKwitansiPDF()" disabled>
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF (F4)
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-3 bg-dark rounded-bottom" style="max-height: 650px; overflow-y: auto; display: flex; justify-content: center;">
+                <div id="modalScaleWrapper" style="transform: scale(0.68); transform-origin: top center; width: 210mm;">
+                    <div id="modalDocumentRenderArea" style="width: 210mm;">
+                        <div class="text-center text-white py-5">
+                            <i class="bi bi-arrow-left-circle display-6 d-block mb-2"></i>
+                            Silakan centang data di sebelah kiri untuk melihat pratinjau dokumen.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const currentJenis = "<%= currentJenis %>";
+const spdData = <%- JSON.stringify(safeSpdList) %>;
+const suratTugasData = <%- JSON.stringify(safeSuratTugasList) %>;
+const pegawaiData = <%- JSON.stringify(safePegawaiList) %>;
+let currentZoom = 0.68;
+
+document.addEventListener('DOMContentLoaded', () => {
+    renderDataList();
+});
+
+function changeJenisDokumen(select) {
+    window.location.href = `/kwitansi?jenis=${select.value}`;
+}
+
+function adjustZoom(delta) {
+    currentZoom = Math.max(0.4, Math.min(1.2, currentZoom + delta));
+    document.getElementById('modalScaleWrapper').style.transform = `scale(${currentZoom})`;
+}
+
+function resetZoom() {
+    currentZoom = 0.68;
+    document.getElementById('modalScaleWrapper').style.transform = `scale(${currentZoom})`;
+}
+
+function formatRupiah(angka) {
+    return new Intl.NumberFormat('id-ID').format(angka);
+}
+
+function formatTanggalVerbal(dateStr) {
+    if (!dateStr) return '21 Juli 2026';
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return dateStr;
+    const yyyy = parts[0];
+    const mm = parseInt(parts[1], 10);
+    const dd = parseInt(parts[2], 10);
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    if (mm < 1 || mm > 12) return dateStr;
+    return `${dd} ${months[mm - 1]} ${yyyy}`;
+}
+
+function terbilang(nilai) {
+    let bilangan = parseInt(nilai, 10);
+    if (isNaN(bilangan) || bilangan <= 0) return 'Nol Rupiah';
+
+    const angka = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+    
+    function convert(n) {
+        if (n < 12) {
+            return ' ' + angka[n];
+        } else if (n < 20) {
+            return convert(n - 10) + ' Belas';
+        } else if (n < 100) {
+            return convert(Math.floor(n / 10)) + ' Puluh' + convert(n % 10);
+        } else if (n < 200) {
+            return ' Seratus' + convert(n - 100);
+        } else if (n < 1000) {
+            return convert(Math.floor(n / 100)) + ' Ratus' + convert(n % 100);
+        } else if (n < 2000) {
+            return ' Seribu' + convert(n - 1000);
+        } else if (n < 1000000) {
+            return convert(Math.floor(n / 1000)) + ' Ribu' + convert(n % 1000);
+        } else if (n < 1000000000) {
+            return convert(Math.floor(n / 1000000)) + ' Juta' + convert(n % 1000000);
+        }
+        return '';
+    }
+
+    let hasil = convert(bilangan).trim();
+    return hasil.charAt(0).toUpperCase() + hasil.slice(1) + ' Rupiah';
+}
+
+function renderDataList() {
+    const container = document.getElementById('containerDataList');
+    const tahunFilter = document.getElementById('filterTahun').value;
+    const keyword = document.getElementById('searchKeyword').value.toLowerCase();
+
+    const rawList = currentJenis === 'rincian_biaya' ? spdData : suratTugasData;
+
+    const filtered = rawList.filter(item => {
+        const text = `${item.nomor_surat || ''} ${item.penerima || ''} ${item.tujuan || ''}`.toLowerCase();
+        const matchQuery = text.includes(keyword);
+        const matchTahun = !tahunFilter || (item.tanggal_surat && item.tanggal_surat.startsWith(tahunFilter));
+        return matchQuery && matchTahun;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4 small">Tidak ada data ditemukan.</div>`;
+        return;
+    }
+
+    container.innerHTML = filtered.map(item => `
+        <div class="p-2 mb-2 bg-white border rounded shadow-sm d-flex align-items-start gap-2 item-row">
+            <input type="checkbox" class="form-check-input mt-1 item-checkbox" value="${item.id}" onchange="handleItemCheckChange()">
+            <div class="small overflow-hidden" style="flex: 1;">
+                <div class="font-monospace fw-bold text-primary text-truncate">${item.nomor_surat}</div>
+                <div class="text-dark fw-semibold text-truncate">${item.penerima || '-'}</div>
+                <div class="text-muted" style="font-size: 0.73rem;">${item.tujuan || item.wilayah_tugas || '-'}</div>
+                <div class="text-secondary" style="font-size: 0.7rem;"><i class="bi bi-calendar me-1"></i>${item.tanggal_surat || '-'}</div>
+            </div>
+        </div>
+    `).join('');
+
+    updateSelectedCount();
+}
+
+function toggleMasterCheck(master) {
+    document.querySelectorAll('.item-checkbox').forEach(cb => {
+        const row = cb.closest('.item-row');
+        if (row && row.style.display !== 'none') cb.checked = master.checked;
+    });
+    updateSelectedCount();
+}
+
+function handleItemCheckChange() {
+    updateSelectedCount();
+}
+
+function triggerRecalculate() {
+    const checked = document.querySelectorAll('.item-checkbox:checked');
+    if (checked.length > 0) {
+        generateLivePreview(Array.from(checked).map(cb => cb.value));
+    }
+}
+
+function updateSelectedCount() {
+    const checked = document.querySelectorAll('.item-checkbox:checked');
+    document.getElementById('selectedCountText').textContent = `${checked.length} terpilih`;
+    
+    if (checked.length > 0) {
+        document.getElementById('btnDownloadPDF').disabled = false;
+        document.getElementById('btnDownloadWord').disabled = false;
+        generateLivePreview(Array.from(checked).map(cb => cb.value));
+    } else {
+        document.getElementById('btnDownloadPDF').disabled = true;
+        document.getElementById('btnDownloadWord').disabled = true;
+        document.getElementById('modalDocumentRenderArea').innerHTML = `
+            <div class="text-center text-white py-5">
+                <i class="bi bi-arrow-left-circle display-6 d-block mb-2"></i>
+                Silakan centang data di sebelah kiri untuk melihat pratinjau dokumen.
+            </div>
+        `;
+        document.getElementById('previewPageBadge').textContent = '0 Halaman';
+    }
+}
+
+function generateLivePreview(selectedIds) {
+    const rawList = currentJenis === 'rincian_biaya' ? spdData : suratTugasData;
+    const selectedItems = rawList.filter(it => selectedIds.includes(String(it.id)));
+
+    const b1 = parseInt(document.getElementById('inputBiaya1').value) || 0;
+    const b2 = parseInt(document.getElementById('inputBiaya2').value) || 0;
+    const b3 = parseInt(document.getElementById('inputBiaya3').value) || 0;
+    const b4 = parseInt(document.getElementById('inputBiaya4').value) || 0;
+    const b5 = parseInt(document.getElementById('inputBiaya5').value) || 0;
+    const totalSemuaBiaya = b1 + b2 + b3 + b4 + b5;
+
+    const renderArea = document.getElementById('modalDocumentRenderArea');
+    let docHtml = '';
+    let totalPages = 0;
+
+    selectedItems.forEach(item => {
+        const rawTgl = item.tanggal_surat || '2026-07-21';
+        const tglVerbal = formatTanggalVerbal(rawTgl);
+        const penerima = item.penerima || 'Ir. Sigit Wibowo MM';
+        const nomorSurat = item.nomor_surat || '86/SPD/2025';
+        const tujuan = item.tujuan || item.wilayah_tugas || 'Pemeriksaan Lapangan';
+
+        if (currentJenis === 'rincian_biaya') {
+            totalPages += 3;
+            docHtml += `
+            <!-- HALAMAN 1: RINCIAN BIAYA SPD -->
+            <div class="f4-document-page kwitansi-pdf-page">
+                <div style="text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 15px; letter-spacing: 0.5px;">RINCIAN BIAYA PERJALANAN DINAS</div>
+                <table style="width: 100%; font-size: 11pt; margin-bottom: 15px; font-family: 'Calibri', Arial, sans-serif;">
+                    <tr><td style="width: 160px;">Lampiran SPD Nomor</td><td style="width: 15px;">:</td><td>${nomorSurat}</td></tr>
+                    <tr><td colspan="3" style="height: 10px;"></td></tr>
+                    <tr><td>Tanggal</td><td>:</td><td>${tglVerbal}</td></tr>
+                </table>
+                <table class="table-kwitansi-grid" style="font-family: 'Calibri', Arial, sans-serif;">
+                    <thead>
+                        <tr style="background: #f2f2f2; text-align: center;">
+                            <th style="width: 40px;">No.</th>
+                            <th>Perincian Biaya</th>
+                            <th style="width: 160px;">Jumlah (Rp)</th>
+                            <th style="width: 100px;">Keterangan</th>
+                        </tr>
+                        <tr style="text-align: center; font-size: 9.5pt;">
+                            <th>(1)</th><th>(2)</th><th>(3)</th><th>(4)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="text-center" style="vertical-align: top;">1.</td>
+                            <td style="line-height: 1.5;">
+                                Tiket pesawat<br>
+                                Biaya Airport tax dan retribusi (pp)<br>
+                                Biaya Transport Bandara (PP)<br>
+                                Biaya transportasi lokal pegawai Koba-Pk.Pinang (PP)
+                            </td>
+                            <td style="vertical-align: top; line-height: 1.5;">
+                                <div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>0</span></div>
+                                <div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>0,-</span></div>
+                                <div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>0,-</span></div>
+                                <div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(b1)},-</span></div>
+                            </td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center">2.</td>
+                            <td>Uang Harian FullBoard</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${b2 > 0 ? formatRupiah(b2) + ',-' : '0,-'}</span></div></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center">3.</td>
+                            <td>Uang Harian selama 1 Hari :</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(b3)},-</span></div></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center">4.</td>
+                            <td>Biaya Penginapan :</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(b4 > 0 ? b4 : 0)},-</span></div></td>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <td class="text-center">5.</td>
+                            <td>Transport Lokal dalam kota 1 Hari :</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(b5 > 0 ? b5 : 0)},-</span></div></td>
+                            <td></td>
+                        </tr>
+                        <tr class="tr-jumlah">
+                            <td></td>
+                            <td style="text-align: left; padding-left: 15px;">JUMLAH :</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(totalSemuaBiaya)},-</span></div></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div style="background: #d9d9c3; border: 0.75px solid #000; padding: 6px 8px; font-weight: bold; font-size: 10pt; margin-bottom: 25px; font-family: 'Calibri', Arial, sans-serif;">
+                    Terbilang : ${terbilang(totalSemuaBiaya)}
+                </div>
+                
+                <div style="display: flex; justify-content: space-between; margin-top: 15px; font-size: 11pt; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="text-align: center; width: 260px; line-height: 1.3;">
+                        <br>Telah dibayar sejumlah<br>Rp. ${formatRupiah(totalSemuaBiaya)},-<br><br><br><strong>Bendahara Pengeluaran</strong><br><br><br><br><u><strong>Viga Meilina, S.A.P</strong></u><br>NIP. 19860506 200801 2 007
+                    </div>
+                    <div style="text-align: center; width: 260px; line-height: 1.3;">
+                        Koba,<br>Telah menerima jumlah uang sebesar<br>Rp. ${formatRupiah(totalSemuaBiaya)},-<br><br><br><strong>Yang berpergian</strong><br><br><br><br><u><strong>${penerima}</strong></u><br>NIP. 196804301994031002
+                    </div>
+                </div>
+
+                <div style="border-top: 1.5px solid #000; margin-top: 25px; padding-top: 15px; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="text-align: center; font-weight: bold; text-decoration: underline; margin-bottom: 8px; font-size: 11pt;">PERHITUNGAN SPD RAMPUNG</div>
+                    <table style="width: 55%; font-size: 11pt; margin: 0 auto; line-height: 1.4;">
+                        <tr><td>Ditetapkan sejumlah</td><td>: Rp.</td><td class="text-end">${formatRupiah(totalSemuaBiaya)},-</td></tr>
+                        <tr><td>Yang telah dibayarkan sejumlah</td><td>: Rp.</td><td class="text-end">${formatRupiah(totalSemuaBiaya)},-</td></tr>
+                        <tr><td colspan="3" style="height: 8px;"></td></tr>
+                        <tr><td>Sisa kurang/lebih</td><td>: Rp.</td><td class="text-end">-</td></tr>
+                    </table>
+                    <div style="float: right; text-align: center; width: 250px; margin-top: 15px; line-height: 1.3;">
+                        Pejabat Pembuat Komitmen,<br><br><br><br><u><strong>Hadi Nur Rahmat,SST</strong></u><br>NIP. 19891120201311 1 001
+                    </div>
+                </div>
+            </div>
+
+            <!-- HALAMAN 2: KUITANSI SPD -->
+            <div class="f4-document-page kwitansi-pdf-page">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 25px;">
+                    <img src="/img/bps.png" style="width: 55px; height: auto;" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Badan_Pusat_Statistik_Logo.svg/200px-Badan_Pusat_Statistik_Logo.svg.png'">
+                    <div style="font-weight: bold; font-size: 13pt; letter-spacing: 0.5px;">BPS KABUPATEN BANGKA TENGAH</div>
+                </div>
+                <div style="text-align: center; font-weight: bold; font-size: 14pt; margin-top: 20px; margin-bottom: 25px; letter-spacing: 0.5px;">KUITANSI</div>
+                
+                <table style="width: 100%; font-size: 11pt; line-height: 2; margin-top: 10px; font-family: 'Calibri', Arial, sans-serif;">
+                    <tr><td style="width: 180px; vertical-align: top;">Sudah terima dari</td><td style="width: 20px; vertical-align: top;">:</td><td style="vertical-align: top;">Pejabat Pembuat Komitmen<br>BPS Kabupaten Bangka Tengah</td></tr>
+                    <tr><td>Uang sebanyak</td><td>:</td><td><strong>Rp. ${formatRupiah(totalSemuaBiaya)},-</strong></td></tr>
+                    <tr><td>Terbilang</td><td>:</td><td><em>${terbilang(totalSemuaBiaya)}</em></td></tr>
+                    <tr><td style="vertical-align: top;">Untuk Pembayaran</td><td style="vertical-align: top;">:</td><td style="vertical-align: top;">${tujuan} di Kabupaten Bangka Tengah</td></tr>
+                    <tr><td style="vertical-align: top;">Berdasarkan SPD No.</td><td style="vertical-align: top;">:</td><td style="vertical-align: top;">${nomorSurat}</td></tr>
+                    <tr><td>Tanggal</td><td>:</td><td>${tglVerbal}</td></tr>
+                </table>
+
+                <div style="display: flex; justify-content: space-between; margin-top: 60px; font-size: 11pt; text-align: center; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="text-align: center; width: 260px;">Setuju Dibayar<br>Pejabat Pembuat Komitmen/<br><br><br><br><u><strong>Hadi Nur Rahmat,SST</strong></u><br>NIP. 198911202013 11 1 001</div>
+                    <div style="text-align: center; width: 260px;">Lunas Dibayar<br>Bendahara Pengeluaran<br><br><br><br><u><strong>Viga Meilina, S.A.P</strong></u><br>NIP. 19860506 200801 2 007</div>
+                    <div style="text-align: center; width: 260px; padding-right: 55px;">Koba,<br>Yang Menerima,<br><br><br><br><u><strong>${penerima}</strong></u><br>NIP. 196804301994031002</div>
+                </div>
+            </div>
+
+            <!-- HALAMAN 3: DAFTAR PENGELUARAN RIIL SPD (Tanpa Kolom Keterangan & Paragraf 2 Justify) -->
+            <div class="f4-document-page kwitansi-pdf-page">
+                <div class="doc-title-main">DAFTAR PENGELUARAN RIIL</div>
+                <div style="margin-top: 25px; font-size: 11pt; line-height: 1.6; font-family: 'Calibri', Arial, sans-serif;">
+                    Yang bertanda tangan di bawah ini :<br>
+                    <table style="width: 100%; margin-top: 10px; margin-bottom: 15px;">
+                        <tr><td style="width: 120px;">Nama</td><td style="width: 15px;">:</td><td><strong>${penerima}</strong></td></tr>
+                        <tr><td>NIP</td><td>:</td><td>196804301994031002</td></tr>
+                        <tr><td>Jabatan</td><td>:</td><td>Statistisi Ahli Madya BPS Kabupaten Bangka Tengah</td></tr>
+                    </table>
+                    Berdasarkan Surat Perjalanan Dinas (SPD) Nomor : ${nomorSurat} Tanggal ${tglVerbal} dengan ini kami menyatakan dengan sesungguhnya bahwa :
+                    <ol style="margin-top: 10px; margin-bottom: 20px; padding-left: 20px;">
+                        <li>Biaya transport pegawai dan/atau biaya penginapan di bawah ini yang tidak dapat diperoleh bukti pengeluarannya meliputi :</li>
+                    </ol>
+                </div>
+                <!-- Tabel 3 Kolom (Tanpa Keterangan) -->
+                <table style="width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-top: 10px; margin-bottom: 0px; font-family: 'Calibri', Arial, sans-serif;">
+                    <thead>
+                        <tr style="background: #f2f2f2; text-align: center;">
+                            <th style="border: 0.75px solid #000; padding: 6px 8px; width: 45px;">No.</th>
+                            <th style="border: 0.75px solid #000; padding: 6px 8px;">Uraian</th>
+                            <th style="border: 0.75px solid #000; padding: 6px 8px; width: 170px;">Jumlah</th>
+                        </tr>
+                        <tr style="text-align: center; font-size: 9.5pt;">
+                            <th style="border: 0.75px solid #000; padding: 4px;">(1)</th>
+                            <th style="border: 0.75px solid #000; padding: 4px;">(2)</th>
+                            <th style="border: 0.75px solid #000; padding: 4px;">(3)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="border-left: 0.75px solid #000; border-right: 0.75px solid #000; padding: 6px 8px; text-align: center;">1</td>
+                            <td style="border-left: 0.75px solid #000; border-right: 0.75px solid #000; padding: 6px 8px;">Transport lokal dari tempat asal ke Pangkalpinang (PP)</td>
+                            <td style="border-left: 0.75px solid #000; border-right: 0.75px solid #000; padding: 6px 8px;"><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(b1)},-</span></div></td>
+                        </tr>
+                        <tr style="font-weight: bold; border-top: 0.75px solid #000; border-bottom: 0.75px solid #000;">
+                            <td style="border: 0.75px solid #000; padding: 6px 8px;"></td>
+                            <td style="border: 0.75px solid #000; padding: 6px 8px; text-align: left; padding-left: 15px;">Jumlah</td>
+                            <td style="border: 0.75px solid #000; padding: 6px 8px;"><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(b1)},-</span></div></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <!-- Paragraf 2 Justify dengan angka 2 lurus -->
+                <div style="font-size: 11pt; line-height: 1.5; margin-top: 15px; text-align: justify; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="display: flex; align-items: flex-start;">
+                        <span style="width: 20px; flex-shrink: 0;">2.</span>
+                        <div style="flex: 1;">Jumlah uang tersebut pada angka 1 di atas benar-benar dikeluarkan untuk pelaksanaan Perjalanan Dinas dimaksud dan apabila di dalam kemudian hari terdapat kelebihan atas pembayaran, kami bersedia untuk menyetorkan kelebihan tersebut ke Kas Negara.</div>
+                    </div>
+                    <br>
+                    Demikian pernyataan ini kami buat dengan sebenarnya, untuk dipergunakan sebagaimana mestinya,
+                </div>
+                <!-- Tanggal dikosongkan (Koba,) -->
+                <div style="display: flex; justify-content: space-between; margin-top: 50px; font-size: 11pt; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="text-align: center; width: 250px;">
+                        Mengetahui/menyetujui<br>Pejabat Pembuat Komitmen<br>BPS Kabupaten Bangka Tengah<br><br><br><br><u><strong>Hadi Nur Rahmat,SST</strong></u><br>NIP. 198911202013 11 1 001
+                    </div>
+                    <div style="text-align: center; width: 250px;">
+                        Koba,<br>Pelaksana SPD,<br><br><br><br><br><u><strong>${penerima}</strong></u><br>NIP. 196804301994031002
+                    </div>
+                </div>
+            </div>
+            `;
+        } else {
+            // --- 3 HALAMAN TRANSLOK (Ref. Surat Tugas) ---
+            totalPages += 3;
+            docHtml += `
+            <!-- HALAMAN 1 TRANSLOK -->
+            <div class="f4-document-page kwitansi-pdf-page">
+                <div class="doc-title-main">DAFTAR PENGELUARAN RIIL</div>
+                <div style="margin-top: 25px; font-size: 11pt; line-height: 1.6; font-family: 'Calibri', Arial, sans-serif;">
+                    Yang bertanda tangan di bawah ini :<br>
+                    <table style="width: 100%; margin-top: 10px; margin-bottom: 15px;">
+                        <tr><td style="width: 120px;">Nama</td><td style="width: 15px;">:</td><td><strong>${penerima}</strong></td></tr>
+                        <tr><td>NIP</td><td>:</td><td>199908252021041001</td></tr>
+                        <tr><td>Jabatan</td><td>:</td><td>Statistisi Ahli Pertama BPS Kabupaten Bangka Tengah</td></tr>
+                    </table>
+                    Berdasarkan Surat Tugas (ST) Nomor : ${nomorSurat} Tanggal ${tglVerbal} dengan ini kami menyatakan dengan sesungguhnya bahwa :
+                    <ol style="margin-top: 10px; margin-bottom: 20px; padding-left: 20px;">
+                        <li>Biaya transport pegawai dan/atau biaya penginapan di bawah ini yang tidak dapat diperoleh bukti pengeluarannya meliputi :</li>
+                    </ol>
+                </div>
+                <table class="table-kwitansi-grid" style="font-family: 'Calibri', Arial, sans-serif;">
+                    <thead>
+                        <tr style="background: #f2f2f2; text-align: center;">
+                            <th style="width: 40px;">No.</th>
+                            <th>Uraian</th>
+                            <th style="width: 160px;">Jumlah</th>
+                            <th style="width: 100px;">Keterangan</th>
+                        </tr>
+                        <tr style="text-align: center; font-size: 9.5pt;">
+                            <th>(1)</th><th>(2)</th><th>(3)</th><th>(4)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="text-center">1</td>
+                            <td>Transport lokal dari tempat asal ke Kabupaten Bangka Tengah (PP)</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(totalSemuaBiaya)},-</span></div></td>
+                            <td></td>
+                        </tr>
+                        <tr class="tr-jumlah">
+                            <td></td>
+                            <td style="text-align: left; padding-left: 15px;">Jumlah</td>
+                            <td><div style="display: flex; justify-content: space-between;"><span>Rp.</span> <span>${formatRupiah(totalSemuaBiaya)},-</span></div></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div style="font-size: 11pt; line-height: 1.5; margin-top: 15px; font-family: 'Calibri', Arial, sans-serif;">
+                    2. Jumlah uang tersebut pada angka 1 di atas benar-benar dikeluarkan untuk pelaksanaan Perjalanan Dinas dimaksud dan apabila di dalam kemudian hari terdapat kelebihan atas pembayaran, kami bersedia untuk menyetorkan kelebihan tersebut ke Kas Negara.<br><br>
+                    Demikian pernyataan ini kami buat dengan sebenarnya, untuk dipergunakan sebagaimana mestinya,
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-top: 50px; font-size: 11pt; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="text-align: center; width: 250px;">
+                        Mengetahui/menyetujui<br>Pejabat Pembuat Komitmen<br>BPS Kabupaten Bangka Tengah<br><br><br><br><u><strong>Hadi Nur Rahmat,SST</strong></u><br>NIP. 198911202013 11 1 001
+                    </div>
+                    <div style="text-align: center; width: 250px;">
+                        Koba, ${tglVerbal}<br>Pelaksana SPD,<br><br><br><br><br><u><strong>${penerima}</strong></u><br>NIP. 199908252021041001
+                    </div>
+                </div>
+            </div>
+
+            <!-- HALAMAN 2 TRANSLOK -->
+            <div class="f4-document-page kwitansi-pdf-page">
+                <div class="doc-title-main">BUKTI PENGELUARAN TRANSLOK</div>
+                <p style="margin-top: 25px; font-size: 11pt; font-family: 'Calibri', Arial, sans-serif;">Lampiran bukti rincian perjalanan transport lokal berdasarkan Surat Tugas Nomor : <strong>${nomorSurat}</strong> Tanggal ${tglVerbal}.</p>
+                <div style="border: 1px dashed #000; padding: 40px; text-align: center; margin-top: 30px; font-size: 11pt; color: #555;">
+                    [ Lampiran Bukti Kuitansi / Tiket / Nota Transport Lokal ]
+                </div>
+            </div>
+
+            <!-- HALAMAN 3 TRANSLOK -->
+            <div class="f4-document-page kwitansi-pdf-page">
+                <div class="doc-title-main">REKAPITULASI BIAYA TRANSLOK</div>
+                <p style="margin-top: 25px; font-size: 11pt; font-family: 'Calibri', Arial, sans-serif;">Pengesahan keuangan dan pertanggungjawaban kegiatan transport lokal berdasarkan ${nomorSurat}.</p>
+                <div style="display: flex; justify-content: space-between; margin-top: 150px; font-size: 11pt; font-family: 'Calibri', Arial, sans-serif;">
+                    <div style="text-align: center; width: 250px;">
+                        Mengetahui,<br>Pejabat Pembuat Komitmen<br><br><br><br><u><strong>Hadi Nur Rahmat,SST</strong></u>
+                    </div>
+                    <div style="text-align: center; width: 250px;">
+                        Bendahara Pengeluaran<br><br><br><br><u><strong>Viga Meilina, S.A.P</strong></u>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+    });
+
+    renderArea.innerHTML = docHtml;
+    document.getElementById('previewPageBadge').textContent = `${totalPages} Halaman`;
+}
+
+async function downloadKwitansiPDF() {
+    const pages = document.querySelectorAll('.kwitansi-pdf-page');
+    if (pages.length === 0) return;
+
+    const btn = document.getElementById('btnDownloadPDF');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunduh PDF F4...';
+
+    const isolateContainer = document.createElement('div');
+    isolateContainer.style.position = 'fixed';
+    isolateContainer.style.left = '-9999px';
+    isolateContainer.style.top = '0';
+    isolateContainer.style.width = '210mm';
+    isolateContainer.style.backgroundColor = '#ffffff';
+    isolateContainer.style.zIndex = '-9999';
+    document.body.appendChild(isolateContainer);
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [210, 330], compress: true });
+
+        for (let i = 0; i < pages.length; i++) {
+            const clone = pages[i].cloneNode(true);
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.transform = 'none';
+            isolateContainer.innerHTML = '';
+            isolateContainer.appendChild(clone);
+
+            const canvas = await html2canvas(clone, { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff', windowWidth: 1200 });
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            if (i > 0) pdf.addPage([210, 330], 'portrait');
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 330, undefined, 'FAST');
+        }
+
+        pdf.save(`Kwitansi_Generate_${Date.now()}.pdf`);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF (F4)';
+    } catch(e) {
+        alert('Gagal mendownload PDF: ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF (F4)';
+    } finally {
+        document.body.removeChild(isolateContainer);
+    }
+}
+
+function downloadKwitansiWord() {
+    const renderArea = document.getElementById('modalDocumentRenderArea');
+    if (!renderArea || renderArea.innerHTML.trim() === '') return;
+
+    const htmlContent = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+        <head><meta charset='utf-8'><title>Kwitansi</title>
+        <style>
+            body { font-family: 'Calibri', Arial, sans-serif; font-size: 11pt; }
+            table { border-collapse: collapse; width: 100%; }
+            th, td { border: 0.75px solid #000; padding: 5px; }
+        </style>
+        </head>
+        <body>
+            ${renderArea.innerHTML}
+        </body>
+        </html>
+    `;
+
+    const blob = new Blob(['\ufeff' + htmlContent], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Kwitansi_Rincian_${Date.now()}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+</script>
+
+<%- include('footer') %>

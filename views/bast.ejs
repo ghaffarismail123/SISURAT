@@ -1,0 +1,762 @@
+<%- include('header.ejs') %>
+
+<!-- Library SheetJS untuk Ekspor & Template Excel Langsung di Browser -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+/* Kustomisasi Tabel BAST Rapat, Padat & Scrollable Sesuai Layar */
+.table-scroll-container {
+    max-height: calc(100vh - 250px);
+    overflow-y: auto;
+    overflow-x: auto;
+}
+#tableBAST thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: #f8f9fa !important;
+    box-shadow: inset 0 -1px 0 #dee2e6;
+    padding: 7px 8px !important;
+    font-size: 0.84rem;
+    user-select: none;
+}
+#tableBAST th.sortable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+#tableBAST th.sortable:hover {
+    background-color: #e9ecef !important;
+}
+#tableBAST td {
+    padding: 5px 8px !important;
+    font-size: 0.83rem;
+    line-height: 1.25;
+}
+#tableBAST .btn-group .btn {
+    padding: 1px 6px;
+    font-size: 0.78rem;
+}
+.sort-icon {
+    font-size: 0.75rem;
+    opacity: 0.45;
+    margin-left: 3px;
+}
+.sort-icon.active {
+    opacity: 1;
+    color: #0d6efd;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">BAST (Berita Acara Serah Terima)</h4>
+            <span class="text-muted small">Kelola penomoran dan arsip Berita Acara Serah Terima Hasil Pekerjaan Pembelian Barang/Jasa.</span>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/generate?jenis=bast" class="btn btn-outline-primary btn-sm fw-semibold shadow-sm">
+                <i class="bi bi-file-earmark-pdf me-1"></i> Generate BAST
+            </a>
+            <button class="btn btn-outline-success btn-sm fw-semibold shadow-sm" onclick="exportBASTExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalImportExcel">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTambahBAST" onclick="initTambahBAST()">
+                <i class="bi bi-plus-lg me-1"></i> Tambah +
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-slate-200"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-slate-200" id="searchKeyword" placeholder="Cari Nomor BAST, Nama Toko, Pekerjaan..." onkeyup="filterBASTTable()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm border-slate-200" id="filterBulan" onchange="filterBASTTable()">
+                        <option value="">Semua Bulan</option>
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="number" class="form-control form-control-sm border-slate-200" id="filterTahun" value="2026" placeholder="Tahun" onchange="filterBASTTable()">
+                </div>
+                <div class="col-md-2 text-end">
+                    <button type="button" class="btn btn-danger btn-sm border w-100 fw-semibold text-white shadow-sm" onclick="konfirmasiResetFilter()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Data BAST (Scrollable Seukuran Layar) -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-body p-0">
+            <div class="table-responsive table-scroll-container">
+                <table class="table table-hover align-middle mb-0" id="tableBAST">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 45px;" class="text-center sortable" onclick="sortTableBAST(0, 'number')" title="Urutkan No">
+                                No <i class="bi bi-arrow-down-up sort-icon" id="sortIcon0"></i>
+                            </th>
+                            <th style="width: 250px;" class="sortable" onclick="sortTableBAST(1, 'string')" title="Urutkan Nomor BAST">
+                                Nomor BAST <i class="bi bi-arrow-down-up sort-icon" id="sortIcon1"></i>
+                            </th>
+                            <th style="width: 220px;" class="sortable" onclick="sortTableBAST(2, 'string')" title="Urutkan Penyedia">
+                                Penyedia (Pihak II) <i class="bi bi-arrow-down-up sort-icon" id="sortIcon2"></i>
+                            </th>
+                            <th class="sortable" onclick="sortTableBAST(3, 'string')" title="Urutkan Uraian Pekerjaan">
+                                Uraian Pekerjaan / Pengadaan <i class="bi bi-arrow-down-up sort-icon" id="sortIcon3"></i>
+                            </th>
+                            <th style="width: 120px;" class="text-center sortable" onclick="sortTableBAST(4, 'date')" title="Urutkan Tanggal">
+                                Tanggal <i class="bi bi-arrow-down-up sort-icon" id="sortIcon4"></i>
+                            </th>
+                            <th style="width: 80px;" class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyBAST">
+                        <% if (typeof suratList !== 'undefined' && suratList.length > 0) { %>
+                            <% suratList.forEach((item, index) => { %>
+                                <tr>
+                                    <td class="text-center text-muted fw-semibold no-col"><%= index + 1 %></td>
+                                    <td>
+                                        <div class="font-monospace fw-bold text-primary"><%= item.nomor_surat %></div>
+                                        <small class="text-muted"><%= (item.penandatangan && item.penandatangan !== '-') ? item.penandatangan : '' %></small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold text-dark"><%= (item.penerima && item.penerima !== '-') ? item.penerima : '-' %></div>
+                                        <small class="text-muted"><%= (item.wilayah_tugas && item.wilayah_tugas !== '-') ? item.wilayah_tugas : '' %></small>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark"><%= item.tujuan || '-' %></div>
+                                        <small class="text-muted"><%= (item.anggaran_kode && item.anggaran_kode !== '-') ? item.anggaran_kode.replace('|', ' &bull; ') : '' %></small>
+                                    </td>
+                                    <td class="text-center font-monospace text-muted"><%= item.tanggal_surat %></td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-light border text-warning" title="Sunting BAST" onclick='editBAST(<%- JSON.stringify(item) %>)'>
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-light border text-danger" title="Hapus BAST" onclick="konfirmasiHapusBAST('<%= item.id %>', '<%= item.nomor_surat %>')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">Belum ada data Berita Acara Serah Terima (BAST).</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS BAST -->
+<div class="modal fade" id="modalConfirmDeleteBAST" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitleBAST">Hapus BAST?</p>
+                <p class="text-muted small mb-0">Data BAST ini akan dihapus permanen dari sistem.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDeleteBAST">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI RESET TOTAL BAST DENGAN PASSWORD 0000 -->
+<div class="modal fade" id="modalConfirmResetFilter" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-shield-lock me-2"></i>Reset Total BAST</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3 px-3">
+                <p class="mb-2 text-dark small text-center">Masukkan sandi keamanan untuk <strong>mengosongkan seluruh data</strong> BAST:</p>
+                <div class="mb-2">
+                    <input type="password" id="resetPasswordInput" class="form-control form-control-sm text-center font-monospace fw-bold" placeholder="Masukkan Sandi" maxlength="10" onkeypress="handleResetEnter(event)">
+                    <div id="resetErrorMsg" class="text-danger small mt-1 text-center d-none" style="font-size: 0.75rem;">
+                        <i class="bi bi-exclamation-circle me-1"></i>Sandi salah!
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnProsesResetBAST" onclick="executeResetFilter()">Ya, Reset Semua</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah BAST -->
+<div class="modal fade" id="modalTambahBAST" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center py-2 px-3 border-bottom">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-plus-circle me-1 text-primary"></i> Tambah BAST Baru</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formTambahBAST" onsubmit="handleSimpanBAST(event)">
+                <input type="hidden" id="tambahHiddenUrut" value="1">
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tanggal BAST <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm border-slate-200" id="tambahTanggalBAST" required onchange="calculateBASTNumberAuto()">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nomor BAST Otomatis</label>
+                            <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="tambahNomorSuratPreview" readonly>
+                            <small class="text-muted" style="font-size: 0.73rem;">Format: MMDDNN/1904/BAST/YYYY</small>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nama Toko / Penyedia (Pihak II)</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="tambahPenerimaBAST" placeholder="Kosongkan jika belum ada">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Alamat Toko / Penyedia</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="tambahWilayahBAST" placeholder="Kosongkan jika belum ada">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Uraian Pekerjaan / Pengadaan <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm border-slate-200" id="tambahTujuanBAST" rows="2" placeholder="Uraian pekerjaan / pengadaan..." required></textarea>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Rincian Barang Yang Diserahkan</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="tambahRincianBarang" placeholder="Kosongkan jika tidak ada">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Jumlah & Satuan</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="tambahJumlahBarang" placeholder="Kosongkan jika tidak ada">
+                        </div>
+                    </div>
+
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold mb-1">Pejabat Pembuat Komitmen (Pihak I)</label>
+                        <div class="input-group input-group-sm">
+                            <select class="form-select form-select-sm border-slate-200" id="selectPegawaiPPKTambah" onchange="document.getElementById('tambahPenandatanganBAST').value = this.value">
+                                <option value="">-- Pilih dari Daftar Pegawai --</option>
+                                <% if (typeof pegawaiList !== 'undefined' && pegawaiList.length > 0) { %>
+                                    <% pegawaiList.forEach(p => { %>
+                                        <option value="<%= p.nama %>"><%= p.nama %> (<%= p.jabatan || p.status %>)</option>
+                                    <% }) %>
+                                <% } %>
+                            </select>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="tambahPenandatanganBAST" placeholder="Atau ketik nama/jabatan PPK">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#modalImportExcel">
+                        <i class="bi bi-file-earmark-excel me-1"></i> Masukkan dari Excel
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold" id="btnSubmitBAST">Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Sunting BAST (Nomor BAST Kini Bisa Disunting) -->
+<div class="modal fade" id="modalEditBAST" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center py-2 px-3 border-bottom">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-pencil-square me-1 text-warning"></i> Sunting BAST</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formEditBAST" onsubmit="handleUpdateBAST(event)">
+                <input type="hidden" id="editBASTId">
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nomor BAST <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm font-monospace fw-bold text-primary border-slate-200" id="editBASTNomor" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tanggal BAST <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm border-slate-200" id="editBASTTanggal" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Nama Toko / Penyedia (Pihak II)</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="editBASTPenerima">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Alamat Toko / Penyedia</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="editBASTWilayah">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Uraian Pekerjaan / Pengadaan <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm border-slate-200" id="editBASTTujuan" rows="2" required></textarea>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Rincian Barang</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="editBASTRincian">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Jumlah & Satuan</label>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="editBASTJumlah">
+                        </div>
+                    </div>
+
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold mb-1">Pejabat Pembuat Komitmen (Pihak I)</label>
+                        <div class="input-group input-group-sm">
+                            <select class="form-select form-select-sm border-slate-200" id="selectPegawaiPPKEdit" onchange="document.getElementById('editBASTPenandatangan').value = this.value">
+                                <option value="">-- Pilih dari Daftar Pegawai --</option>
+                                <% if (typeof pegawaiList !== 'undefined' && pegawaiList.length > 0) { %>
+                                    <% pegawaiList.forEach(p => { %>
+                                        <option value="<%= p.nama %>"><%= p.nama %> (<%= p.jabatan || p.status %>)</option>
+                                    <% }) %>
+                                <% } %>
+                            </select>
+                            <input type="text" class="form-control form-control-sm border-slate-200" id="editBASTPenandatangan" placeholder="Atau ketik nama/jabatan PPK">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Update Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Import Excel BAST -->
+<div class="modal fade" id="modalImportExcel" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0">
+                    <i class="bi bi-file-earmark-excel me-1 text-success"></i> Import BAST dari Excel
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/surat/bast/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (<code>.xlsx</code> / <code>.xls</code>):</span>
+                        <button type="button" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm" style="font-size: 0.76rem;" onclick="downloadTemplateBASTClient()">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </button>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls, .csv" required>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">
+                        Struktur kolom: <strong>Tanggal Surat, Nomor Surat, Penerima / Petugas, Tujuan / Kegiatan, Wilayah, Akun Anggaran</strong>
+                    </small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-link btn-sm text-primary text-decoration-none p-0" onclick="downloadTemplateBASTClient()">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold px-4">Upload & Import</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const existingBASTData = <%- JSON.stringify(typeof suratList !== 'undefined' ? suratList : []) %>;
+let sortDirections = {};
+let targetDeleteBASTId = null;
+
+function sortTableBAST(colIndex, type) {
+    const tbody = document.getElementById('tbodyBAST');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length === 0 || rows[0].children.length < 5) return;
+
+    const isAsc = !sortDirections[colIndex];
+    sortDirections = {};
+    sortDirections[colIndex] = isAsc;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up sort-icon';
+    });
+
+    const activeIcon = document.getElementById(`sortIcon${colIndex}`);
+    if (activeIcon) {
+        activeIcon.className = `bi bi-arrow-${isAsc ? 'up' : 'down'} sort-icon active`;
+    }
+
+    rows.sort((rowA, rowB) => {
+        let valA = rowA.children[colIndex].textContent.trim();
+        let valB = rowB.children[colIndex].textContent.trim();
+
+        if (type === 'number') {
+            return isAsc ? (parseInt(valA, 10) - parseInt(valB, 10)) : (parseInt(valB, 10) - parseInt(valA, 10));
+        } else if (type === 'date') {
+            const dateA = new Date(valA).getTime() || 0;
+            const dateB = new Date(valB).getTime() || 0;
+            return isAsc ? (dateA - dateB) : (dateB - dateA);
+        } else {
+            return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+    });
+
+    tbody.innerHTML = '';
+    let counter = 1;
+    rows.forEach(r => {
+        if (r.querySelector('.no-col') && r.style.display !== 'none') {
+            r.querySelector('.no-col').textContent = counter++;
+        }
+        tbody.appendChild(r);
+    });
+}
+
+function calculateBASTNumberAuto() {
+    const tgl = document.getElementById('tambahTanggalBAST').value;
+    if (!tgl) return;
+
+    let maxUrut = 0;
+    existingBASTData.forEach(item => {
+        if (item.tanggal_surat === tgl && item.nomor_surat) {
+            const match = item.nomor_surat.match(/^(\d{2})(\d{2})(\d{2})\/1904\/BAST/i);
+            if (match && match[3]) {
+                const num = parseInt(match[3], 10);
+                if (num > maxUrut) maxUrut = num;
+            }
+        }
+    });
+
+    const nextUrut = maxUrut + 1;
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const nn = String(nextUrut).padStart(2, '0');
+    const yyyy = d.getFullYear() || 2026;
+
+    document.getElementById('tambahNomorSuratPreview').value = `${mm}${dd}${nn}/1904/BAST/${yyyy}`;
+    document.getElementById('tambahHiddenUrut').value = nextUrut;
+}
+
+function initTambahBAST() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('tambahTanggalBAST').value = today;
+    document.getElementById('tambahPenerimaBAST').value = '';
+    document.getElementById('tambahWilayahBAST').value = '';
+    document.getElementById('tambahTujuanBAST').value = '';
+    document.getElementById('tambahRincianBarang').value = '';
+    document.getElementById('tambahJumlahBarang').value = '';
+    document.getElementById('tambahPenandatanganBAST').value = '';
+    if (document.getElementById('selectPegawaiPPKTambah')) {
+        document.getElementById('selectPegawaiPPKTambah').value = '';
+    }
+    calculateBASTNumberAuto();
+}
+
+async function handleSimpanBAST(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmitBAST');
+    btn.disabled = true;
+
+    const noSurat = document.getElementById('tambahNomorSuratPreview').value;
+    const tglSurat = document.getElementById('tambahTanggalBAST').value;
+    const penerima = document.getElementById('tambahPenerimaBAST').value.trim() || '-';
+    const alamat = document.getElementById('tambahWilayahBAST').value.trim() || '-';
+    const tujuan = document.getElementById('tambahTujuanBAST').value.trim() || '-';
+    const rincian = document.getElementById('tambahRincianBarang').value.trim();
+    const jumlah = document.getElementById('tambahJumlahBarang').value.trim();
+    const penandatangan = document.getElementById('tambahPenandatanganBAST').value.trim() || '-';
+
+    const anggaranKode = (rincian || jumlah) ? `${rincian || '-'}|${jumlah || '-'}` : '-';
+
+    const items = [{
+        nomor_surat: noSurat,
+        tanggal_surat: tglSurat,
+        kategori: 'Organik',
+        tujuan: tujuan,
+        anggaran_kode: anggaranKode,
+        penerima: penerima,
+        wilayah_tugas: alamat,
+        tanggal_kegiatan: tglSurat,
+        penandatangan: penandatangan
+    }];
+
+    try {
+        const res = await fetch('/surat/bast/save-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+        const result = await res.json();
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Gagal menyimpan BAST: ' + (result.message || 'Error'));
+            btn.disabled = false;
+        }
+    } catch(err) {
+        alert('Terjadi kesalahan koneksi server.');
+        btn.disabled = false;
+    }
+}
+
+function editBAST(data) {
+    document.getElementById('editBASTId').value = data.id;
+    document.getElementById('editBASTNomor').value = data.nomor_surat;
+    document.getElementById('editBASTTanggal').value = data.tanggal_surat;
+    document.getElementById('editBASTPenerima').value = (data.penerima && data.penerima !== '-') ? data.penerima : '';
+    document.getElementById('editBASTWilayah').value = (data.wilayah_tugas && data.wilayah_tugas !== '-') ? data.wilayah_tugas : '';
+    document.getElementById('editBASTTujuan').value = (data.tujuan && data.tujuan !== '-') ? data.tujuan : '';
+    
+    let rincian = '';
+    let jumlah = '';
+    if (data.anggaran_kode && data.anggaran_kode.includes('|')) {
+        const parts = data.anggaran_kode.split('|');
+        rincian = parts[0] !== '-' ? parts[0] : '';
+        jumlah = parts[1] !== '-' ? parts[1] : '';
+    } else if (data.anggaran_kode && data.anggaran_kode !== '-') {
+        rincian = data.anggaran_kode;
+    }
+    document.getElementById('editBASTRincian').value = rincian;
+    document.getElementById('editBASTJumlah').value = jumlah;
+    
+    const penandatanganVal = (data.penandatangan && data.penandatangan !== '-') ? data.penandatangan : '';
+    document.getElementById('editBASTPenandatangan').value = penandatanganVal;
+    
+    const selectEdit = document.getElementById('selectPegawaiPPKEdit');
+    if (selectEdit) {
+        selectEdit.value = penandatanganVal;
+        if (!selectEdit.value) selectEdit.value = '';
+    }
+
+    new bootstrap.Modal(document.getElementById('modalEditBAST')).show();
+}
+
+function handleUpdateBAST(e) {
+    e.preventDefault();
+    const id = document.getElementById('editBASTId').value;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/bast/edit/${id}`;
+
+    const rincian = document.getElementById('editBASTRincian').value.trim();
+    const jumlah = document.getElementById('editBASTJumlah').value.trim();
+    const anggaranKode = (rincian || jumlah) ? `${rincian || '-'}|${jumlah || '-'}` : '-';
+
+    const fields = {
+        nomor_surat: document.getElementById('editBASTNomor').value.trim(),
+        tanggal_surat: document.getElementById('editBASTTanggal').value,
+        kategori: 'Organik',
+        penerima: document.getElementById('editBASTPenerima').value.trim() || '-',
+        tujuan: document.getElementById('editBASTTujuan').value.trim() || '-',
+        wilayah_tugas: document.getElementById('editBASTWilayah').value.trim() || '-',
+        anggaran_kode: anggaranKode,
+        tanggal_kegiatan: document.getElementById('editBASTTanggal').value,
+        penandatangan: document.getElementById('editBASTPenandatangan').value.trim() || '-'
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function konfirmasiHapusBAST(id, nomor) {
+    targetDeleteBASTId = id;
+    document.getElementById('deletePromptTitleBAST').textContent = `Hapus BAST nomor "${nomor}"?`;
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteBAST')).show();
+}
+
+document.getElementById('btnExecuteDeleteBAST').addEventListener('click', () => {
+    if (!targetDeleteBASTId) return;
+    const btn = document.getElementById('btnExecuteDeleteBAST');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/bast/delete/${targetDeleteBASTId}`;
+    document.body.appendChild(form);
+    form.submit();
+});
+
+function konfirmasiResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    if (input) {
+        input.value = '';
+        input.classList.remove('is-invalid');
+    }
+    if (err) err.classList.add('d-none');
+    
+    const modalEl = document.getElementById('modalConfirmResetFilter');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    setTimeout(() => { if (input) input.focus(); }, 300);
+}
+
+function handleResetEnter(e) {
+    if (e.key === 'Enter') {
+        executeResetFilter();
+    }
+}
+
+async function executeResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    const pass = input ? input.value.trim() : '';
+
+    if (pass !== '0000') {
+        if (input) input.classList.add('is-invalid');
+        if (err) {
+            err.textContent = 'Sandi keamanan salah!';
+            err.classList.remove('d-none');
+        }
+        if (input) input.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnProsesResetBAST');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mereset...';
+    }
+
+    try {
+        const res = await fetch('/surat/bast/reset-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pass })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            window.location.href = '/surat/bast?msg=Seluruh+data+BAST+berhasil+dikosongkan';
+        } else {
+            if (err) {
+                err.textContent = result.message || 'Gagal reset data';
+                err.classList.remove('d-none');
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Reset Semua';
+            }
+        }
+    } catch (e) {
+        window.location.reload();
+    }
+}
+
+function filterBASTTable() {
+    const kw = (document.getElementById('searchKeyword').value || '').toLowerCase();
+    const bln = document.getElementById('filterBulan').value || '';
+    const thn = document.getElementById('filterTahun').value || '';
+    const rows = document.querySelectorAll('#tbodyBAST tr');
+    let counter = 1;
+
+    rows.forEach(r => {
+        if (r.children.length < 5) return;
+        const noText = r.children[1] ? r.children[1].textContent.toLowerCase() : '';
+        const penyediaText = r.children[2] ? r.children[2].textContent.toLowerCase() : '';
+        const tujuanText = r.children[3] ? r.children[3].textContent.toLowerCase() : '';
+        const tglText = r.children[4] ? r.children[4].textContent.trim() : '';
+
+        let matchKw = noText.includes(kw) || penyediaText.includes(kw) || tujuanText.includes(kw);
+        let matchBln = true;
+        let matchThn = true;
+
+        if (tglText && bln) matchBln = tglText.split('-')[1] === bln;
+        if (tglText && thn) matchThn = tglText.startsWith(thn);
+
+        if (matchKw && matchBln && matchThn) {
+            r.style.display = '';
+            if (r.querySelector('.no-col')) r.querySelector('.no-col').textContent = counter++;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+}
+
+function resetBASTFilter() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('filterBulan').value = '';
+    document.getElementById('filterTahun').value = '2026';
+    filterBASTTable();
+}
+
+function exportBASTExcel() {
+    window.location.href = '/surat/bast/export-excel';
+}
+
+function downloadTemplateBASTClient() {
+    const year = new Date().getFullYear() || 2026;
+    const templateData = [{
+        'Tanggal Surat': `${year}-08-21`,
+        'Nomor Surat': `082101/1904/BAST/${year}`,
+        'Penerima / Petugas': 'Nama Penyedia / Toko',
+        'Wilayah': 'Alamat Toko',
+        'Tujuan / Kegiatan': 'Uraian Pengadaan',
+        'Akun Anggaran': 'Rincian Barang|Jumlah Satuan'
+    }];
+
+    const worksheet = XLSX.utils.json_to_sheet(templateData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template_BAST');
+    XLSX.writeFile(workbook, 'Template_Import_BAST.xlsx');
+}
+</script>
+
+<%- include('footer.ejs') %>

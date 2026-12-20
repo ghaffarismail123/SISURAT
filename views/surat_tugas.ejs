@@ -1,0 +1,1538 @@
+<%- include('header') %>
+
+<!-- Library html2canvas & jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- Library SheetJS untuk Baca Excel Client-Side secara Instan -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<%
+    const safeSuratList = (typeof suratList !== 'undefined' && Array.isArray(suratList)) ? suratList : [];
+    const safePegawaiList = (typeof pegawaiList !== 'undefined' && Array.isArray(pegawaiList)) ? pegawaiList : [];
+    const safeSpdList = (typeof spdList !== 'undefined' && Array.isArray(spdList)) ? spdList : [];
+%>
+
+<style>
+/* CSS Dokumen Format Sesuai Acuan */
+.modal-doc-page-1 {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    padding: 1.2cm 1.45cm 1.4cm 1.45cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 20px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 11pt;
+    line-height: 1.35;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.modal-doc-page-2 {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    padding: 1.1cm 1.8cm 1.4cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 20px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 11pt;
+    line-height: 1.35;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.modal-kop-center {
+    text-align: center;
+    margin-bottom: 18px;
+}
+.modal-kop-center img {
+    width: 75px;
+    height: auto;
+    display: block;
+    margin: 0 auto 6px auto;
+}
+.modal-kop-center .instansi-text {
+    font-weight: bold;
+    font-style: italic;
+    font-size: 11pt;
+}
+
+.modal-surat-title {
+    text-align: center;
+    font-weight: bold;
+    font-size: 11.5pt;
+    margin-bottom: 2px;
+}
+.modal-surat-nomor {
+    text-align: center;
+    font-size: 11pt;
+    margin-bottom: 18px;
+}
+
+.modal-table-ruler {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+    line-height: 1.35;
+}
+.modal-table-ruler td {
+    vertical-align: top;
+    padding: 2.5px 0;
+}
+.modal-td-label {
+    width: 125px;
+    white-space: nowrap;
+}
+.modal-td-colon {
+    width: 22px;
+    text-align: center;
+}
+.modal-td-content {
+    text-align: justify;
+}
+
+.modal-ordered-legal {
+    margin: 0;
+    padding-left: 20px;
+    text-align: justify;
+}
+.modal-ordered-legal li {
+    margin-bottom: 2px;
+    padding-left: 2px;
+}
+
+.modal-table-perintah {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+    line-height: 1.5;
+}
+.modal-table-perintah td {
+    vertical-align: top;
+    padding: 6px 0;
+}
+
+.modal-ttd-container {
+    margin-top: 16px;
+    float: right;
+    width: 280px;
+    text-align: center;
+    font-size: 11pt;
+    line-height: 1.35;
+}
+
+.modal-bottom-barcode {
+    position: absolute;
+    bottom: 0.35cm;
+    right: 0.35cm;
+    width: 85px;
+    height: 85px;
+}
+
+.modal-lampiran-header-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+    margin-bottom: 14px;
+}
+.modal-lampiran-header-table td {
+    padding: 2px 0;
+    vertical-align: top;
+}
+
+.modal-lampiran-doc-title {
+    text-align: center;
+    font-weight: bold;
+    font-size: 11pt;
+    margin: 10px 0 12px 0;
+    line-height: 1.3;
+}
+
+.modal-table-lampiran-full {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+    font-size: 10.5pt;
+}
+.modal-table-lampiran-full th {
+    border: 0.75px solid #000000;
+    padding: 8px 6px;
+    background-color: #bfbfbf;
+    text-align: center;
+    font-weight: bold;
+    line-height: 1.2;
+}
+.modal-table-lampiran-full td {
+    border: 0.75px solid #000000;
+    padding: 8px 8px;
+    height: 54px;
+}
+
+.modal-ttd-lampiran-box {
+    margin-top: 20px;
+    float: right;
+    width: 280px;
+    text-align: center;
+    font-size: 11pt;
+    line-height: 1.35;
+}
+</style>
+
+<!-- Header Judul & Toolbar Atas -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0 text-dark">SURAT TUGAS</h3>
+        <small class="text-muted">Total terbit: <strong><%= safeSuratList.length %></strong> surat (<span id="countFiltered"><%= safeSuratList.length %></span> tampil)</small>
+    </div>
+    
+    <!-- Toolbar Aksi: Mode Normal & Mode Pilih Data -->
+    <div class="d-flex align-items-center gap-2">
+        <div id="normalActionGroup" class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3" onclick="enableSelectMode()">
+                <i class="bi bi-check2-square me-1"></i> Pilih Data
+            </button>
+            <button class="btn btn-outline-success btn-sm shadow-sm fw-semibold px-3" onclick="exportSuratTugasExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalImportSuratTugas">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm shadow-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalTambahSurat">
+                <i class="bi bi-plus-lg me-1"></i> Tambah +
+            </button>
+        </div>
+
+        <div id="selectActionGroup" class="d-none align-items-center gap-2">
+            <button class="btn btn-light border btn-sm shadow-sm fw-semibold" onclick="toggleSelectAllBtn()">
+                <i class="bi bi-check-all me-1"></i> <span id="selectAllBtnText">Pilih Semua</span>
+            </button>
+            <button id="btnDeleteSelected" class="btn btn-danger btn-sm shadow-sm fw-semibold" onclick="openConfirmDeleteModal()" disabled>
+                <i class="bi bi-trash me-1"></i> Hapus (<span id="selectedCountText">0</span>)
+            </button>
+            <button class="btn btn-outline-secondary btn-sm shadow-sm" onclick="disableSelectMode()">
+                Batal
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Toolbar Filter Kategori, Tahun, Bulan & Search Semua Kolom -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-semibold">Filter Kategori:</span>
+        <select id="filterKategori" class="form-select form-select-sm border-slate-200 shadow-sm" style="width: 150px;" onchange="filterTableSuratTugas()">
+            <option value="" selected>Semua Kategori</option>
+            <option value="Organik">Organik</option>
+            <option value="Mitra">Mitra</option>
+        </select>
+
+        <span class="small text-muted fw-semibold ms-2">Bulan:</span>
+        <select id="filterBulan" class="form-select form-select-sm border-slate-200 shadow-sm" style="width: 130px;" onchange="filterTableSuratTugas()">
+            <option value="" selected>Semua Bulan</option>
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+        </select>
+
+        <span class="small text-muted fw-semibold ms-2">Tahun:</span>
+        <select id="filterTahun" class="form-select form-select-sm border-slate-200 shadow-sm" style="width: 110px;" onchange="filterTableSuratTugas()">
+            <option value="" selected>Semua</option>
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+        </select>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-semibold">Cari:</span>
+        <div style="width: 220px;">
+            <input type="text" id="searchSuratTugasInput" class="form-control form-control-sm border-slate-200 shadow-sm" placeholder="Cari di semua kolom..." onkeyup="filterTableSuratTugas()">
+        </div>
+    </div>
+</div>
+
+<!-- Container Tabel Pas 100% Layar dengan Kolom Aksi -->
+<div class="table-container-card">
+    <div class="table-responsive" style="max-height: 680px; overflow-x: hidden;">
+        <table class="table table-emonev mb-0 align-middle table-hover w-100" id="tableSuratTugas" style="font-size: 0.81rem; table-layout: fixed;">
+            <thead class="sticky-top">
+                <tr>
+                    <th class="th-select-col d-none text-center" style="width: 3%; padding: 0.45rem 0.2rem;">
+                        <input type="checkbox" class="form-check-input" id="checkAllMaster" onchange="handleMasterCheckbox(this)">
+                    </th>
+
+                    <th class="th-no-col" style="width: 3.5%; padding: 0.45rem 0.2rem;" class="text-center">No</th>
+                    
+                    <th style="width: 18%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(1, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Nomor Surat</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+                    <!-- TAMBAHKAN KOLOM NO. SPD DI SEBELAH KANAN NOMOR SURAT -->
+                    <th style="width: 14%; padding: 0.45rem 0.4rem;">
+                        <span>No. SPD</span>
+                    </th>
+
+                    <th style="width: 15%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(2, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Penerima / Petugas</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 21%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(3, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Tujuan / Kegiatan</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 11%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(4, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Wilayah</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 11.5%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(5, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Akun Anggaran</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 8%; padding: 0.45rem 0.2rem; text-align: center; cursor: pointer; user-select: none;" onclick="toggleDirectSort(6, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Tgl Kegiatan</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 6.5%; padding: 0.45rem 0.2rem; text-align: center; cursor: pointer; user-select: none;" onclick="toggleDirectSort(7, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Tgl Surat</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 4.5%; padding: 0.45rem 0.2rem;" class="text-center">Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tbodySuratTugas">
+                <% if (safeSuratList.length === 0) { %>
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-4">
+                            <i class="bi bi-folder2-open display-6 d-block mb-1 text-secondary"></i>
+                            Belum ada surat tugas yang diterbitkan.
+                        </td>
+                    </tr>
+                <% } else { %>
+                    <% safeSuratList.forEach((s, idx) => { 
+                        const kategori = s.kategori || 'Organik';
+                    %>
+                        <tr class="surat-row" data-kategori="<%= kategori %>" data-tanggal="<%= s.tanggal_surat || '' %>" data-id="<%= s.id %>">
+                            <td class="td-select-col d-none text-center" style="padding: 0.45rem 0.2rem;">
+                                <input type="checkbox" class="form-check-input surat-check" value="<%= s.id %>" onchange="handleRowCheckChange()">
+                            </td>
+
+                            <td class="text-center fw-semibold text-muted col-no" style="padding: 0.45rem 0.2rem;"><%= idx + 1 %></td>
+                            <td class="font-monospace fw-bold text-primary col-nomor text-truncate" style="padding: 0.45rem 0.4rem;"><%= s.nomor_surat %></td>
+                            <td class="font-monospace text-secondary small col-no-spd text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.nomor_spd || '-' %>"><%= s.nomor_spd || '-' %></td>
+                            <td class="fw-semibold text-dark col-penerima text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.penerima || '-' %>"><%= s.penerima || '-' %></td>
+                            <td class="text-secondary col-tujuan text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.tujuan || '-' %>"><%= s.tujuan || '-' %></td>
+                            <td class="text-secondary small col-wilayah text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.wilayah_tugas || '-' %>"><%= s.wilayah_tugas || '-' %></td>
+                            <td class="text-secondary small font-monospace col-akun text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.anggaran_kode || '-' %>"><%= s.anggaran_kode || '-' %></td>
+                            
+                            <td class="text-center text-secondary col-tgl-kegiatan" style="padding: 0.45rem 0.2rem; font-size: 0.72rem; line-height: 1.15; white-space: normal;">
+                                <%= s.tanggal_kegiatan || s.tanggal_surat || '-' %>
+                            </td>
+                            
+                            <td class="text-center text-secondary small col-tgl text-nowrap" style="padding: 0.45rem 0.2rem; font-size: 0.75rem;"><%= s.tanggal_surat %></td>
+                            
+                            <td class="text-center" style="padding: 0.45rem 0.2rem; white-space: nowrap;">
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0" onclick='openEditModalSuratTugas(<%- JSON.stringify(s) %>)' title="Sunting Data">
+                                    <i class="bi bi-pencil fs-6"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <% }) %>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL GENERATE / TAMBAH SURAT TUGAS + PRATINJAU PDF DOKUMEN -->
+<div class="modal fade" id="modalTambahSurat" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-primary"><i class="bi bi-file-earmark-plus me-1"></i> Terbitkan Surat Tugas</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Jumlah Surat</label>
+                        <input type="number" id="inputJumlah" class="form-control form-control-sm" value="1" min="1" max="100" onchange="renderDynamicInputRows()">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Tanggal Surat</label>
+                        <input type="date" id="inputTanggalSurat" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Kategori</label>
+                        <select id="inputKategori" class="form-select form-select-sm">
+                            <option value="Organik" selected>Organik (KP.650)</option>
+                            <option value="Mitra">Mitra (KP.200)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Tujuan Tugas / Kegiatan <span class="text-danger">*</span></label>
+                    <input type="text" id="inputTujuan" class="form-control form-control-sm" placeholder="Contoh: Pengawasan Lapangan SE2026" required>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Kode Anggaran / Pembebanan</label>
+                        <input type="text" id="inputAnggaran" class="form-control form-control-sm" placeholder="Contoh: 2904.BMA.006.005.A.524113">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Pejabat Penandatangan</label>
+                        <select id="inputPenandatangan" class="form-select form-select-sm" onchange="processReview()">
+                            <option value="Ir. Sigit Wibowo M.M.">Ir. Sigit Wibowo M.M. (Plt. Kepala BPS Bangka Tengah)</option>
+                            <option value="Udur Basaria Pakpahan, SE">Udur Basaria Pakpahan, SE (Kepala Subbagian Umum)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Baris Penerima Dinamis + Tombol Upload Excel Petugas -->
+                <div class="border rounded p-2 bg-light mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <h6 class="small fw-bold text-secondary mb-0">Detail Petugas, Wilayah, & Tanggal Kegiatan:</h6>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <!-- TOMBOL DOWNLOAD TEMPLATE EXCEL PETUGAS -->
+        <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2 fw-semibold mb-0 shadow-sm" style="font-size: 0.76rem;" onclick="downloadTemplatePetugasClient()">
+            <i class="bi bi-download me-1"></i> Download Template (.xlsx)
+        </button>
+
+        <!-- Tombol Upload Excel Petugas Instan -->
+        <label class="btn btn-xs btn-success py-1 px-2 fw-semibold mb-0 shadow-sm" style="font-size: 0.76rem; cursor: pointer;">
+            <i class="bi bi-file-earmark-excel me-1"></i> Upload Petugas (.xlsx)
+            <input type="file" id="excelPetugasInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="importPetugasFromExcel(event)">
+        </label>
+
+        <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2 fw-semibold" style="font-size: 0.76rem;" onclick="setSemuaTerlampirST()">
+            <i class="bi bi-people me-1"></i> Set Terlampir
+        </button>
+        <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2 fw-semibold" style="font-size: 0.76rem;" onclick="copyFirstRowToAll()" title="Salin Wilayah & Tanggal dari Baris 1 ke Semua Baris">
+            <i class="bi bi-arrow-repeat me-1"></i> Samakan Semua dari Baris 1
+        </button>
+    </div>
+                    </div>
+                    <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered bg-white mb-0 align-middle">
+                            <thead class="table-light text-center small">
+                                <tr>
+                                    <th style="width: 35px;">#</th>
+                                    <th style="width: 270px;">Penerima / Petugas</th>
+                                    <th style="width: 190px;">
+                                        <div class="d-flex align-items-center justify-content-center gap-1">
+                                            <span>Wilayah Tugas</span>
+                                            <button type="button" class="btn btn-link p-0 text-primary text-decoration-none" onclick="copyWilayahOnly()" title="Samakan Wilayah Baris 1 ke Semua">
+                                                <i class="bi bi-copy small"></i>
+                                            </button>
+                                        </div>
+                                    </th>
+                                    <th style="width: 145px;">
+                                        <div class="d-flex align-items-center justify-content-center gap-1">
+                                            <span>Mulai Kegiatan</span>
+                                            <button type="button" class="btn btn-link p-0 text-primary text-decoration-none" onclick="copyDatesOnly()" title="Samakan Tanggal Mulai & Selesai Baris 1 ke Semua">
+                                                <i class="bi bi-copy small"></i>
+                                            </button>
+                                        </div>
+                                    </th>
+                                    <th style="width: 145px;">
+                                        <div class="d-flex align-items-center justify-content-center gap-1">
+                                            <span>Selesai Kegiatan</span>
+                                            <button type="button" class="btn btn-link p-0 text-primary text-decoration-none" onclick="copyDatesOnly()" title="Samakan Tanggal Mulai & Selesai Baris 1 ke Semua">
+                                                <i class="bi bi-copy small"></i>
+                                            </button>
+                                        </div>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyDynamicRows"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Preview Area (Review PDF & List Nomor) -->
+                <div id="modalPreviewSection" class="d-none mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold text-primary"><i class="bi bi-check2-circle me-1"></i> Preview Nomor Surat & Pratinjau Dokumen Siap Cetak:</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary" id="modalPageBadge">0 Halaman</span>
+                            <button type="button" class="btn btn-outline-success btn-sm fw-bold shadow-sm" id="btnDownloadFromModal" onclick="downloadModalPDF()">
+                                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="previewListContent" class="small text-dark p-2 bg-primary-subtle border border-primary-subtle rounded mb-3"></div>
+
+                    <div class="p-3 rounded bg-dark" style="max-height: 520px; overflow-y: auto; display: flex; justify-content: center;">
+                        <div id="modalScaleWrapper" style="transform: scale(0.72); transform-origin: top center; width: 210mm;">
+                            <div id="modalDocumentRenderArea" style="width: 210mm;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="button" id="btnSimpanSurat" class="btn btn-primary btn-sm fw-bold px-4" onclick="saveBatchSurat()">
+                      <i class="bi bi-send-check me-1"></i> Simpan & Terbitkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL SUNTING / EDIT DATA SURAT TUGAS -->
+<div class="modal fade" id="modalEditSuratTugas" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formEditSuratTugas" method="POST">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-pencil-square me-1"></i> Sunting Data Surat Tugas</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Nomor Surat <span class="text-danger">*</span></label>
+                            <input type="text" name="nomor_surat" id="editNomorSurat" class="form-control form-control-sm font-monospace fw-bold" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tanggal Surat <span class="text-danger">*</span></label>
+                            <input type="date" name="tanggal_surat" id="editTanggalSurat" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Nomor SPD (Referensi)</label>
+                        <select name="nomor_spd" id="editNomorSPD" class="form-select form-select-sm font-monospace">
+                            <option value="">-- Pilih Nomor SPD --</option>
+                            <% 
+                                // Mengurutkan SPD berdasarkan tanggal surat terbaru (2026 di atas, 2024 di bawah)
+                                const sortedSpd = [...safeSpdList].sort((a, b) => {
+                                    const dateA = new Date(a.tanggal_surat || '1970-01-01');
+                                    const dateB = new Date(b.tanggal_surat || '1970-01-01');
+                                    if (dateB - dateA !== 0) {
+                                        return dateB - dateA; // Tanggal terbaru di atas
+                                    }
+                                    return (b.id || 0) - (a.id || 0); // Jika tanggal sama, urutkan ID terbesar di atas
+                                });
+
+                                sortedSpd.forEach(spd => { 
+                            %>
+                                <option value="<%= spd.nomor_surat %>"><%= spd.nomor_surat %> (<%= spd.penerima || '-' %>)</option>
+                            <% }) %>
+                        </select>
+                    </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Kategori</label>
+                            <select name="kategori" id="editKategori" class="form-select form-select-sm">
+                                <option value="Organik">Organik</option>
+                                <option value="Mitra">Mitra</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Penerima / Petugas <span class="text-danger">*</span></label>
+                            <input type="text" name="penerima" id="editPenerima" class="form-control form-control-sm" list="listPegawaiEdit" required>
+                            <datalist id="listPegawaiEdit">
+                                <option value="Terlampir">Petugas Terlampir</option>
+                                <% safePegawaiList.forEach(p => { %>
+                                    <option value="<%= p.nama %>"><%= p.jabatan || '-' %></option>
+                                <% }) %>
+                            </datalist>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Wilayah Tugas</label>
+                            <input type="text" name="wilayah_tugas" id="editWilayahTugas" class="form-control form-control-sm" placeholder="Contoh: Kec. Koba">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tujuan Tugas / Kegiatan <span class="text-danger">*</span></label>
+                        <textarea name="tujuan" id="editTujuan" class="form-control form-control-sm" rows="2" required></textarea>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Tanggal Kegiatan (Rentang / Tunggal)</label>
+                            <input type="text" name="tanggal_kegiatan" id="editTanggalKegiatan" class="form-control form-control-sm" placeholder="Contoh: 28 Agustus 2026 atau 28 - 29 Agustus 2026">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Kode Anggaran</label>
+                            <input type="text" name="anggaran_kode" id="editAnggaranKode" class="form-control form-control-sm">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Pejabat Penandatangan</label>
+                        <select name="penandatangan" id="editPenandatangan" class="form-select form-select-sm">
+                            <option value="Ir. Sigit Wibowo M.M.">Ir. Sigit Wibowo M.M. (Plt. Kepala BPS Bangka Tengah)</option>
+                            <option value="Udur Basaria Pakpahan, SE">Udur Basaria Pakpahan, SE (Kepala Subbagian Umum)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-4">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS -->
+<div class="modal fade" id="modalConfirmDeleteSurat" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-body text-center p-4">
+                <div class="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3" style="width: 52px; height: 52px;">
+                    <i class="bi bi-trash3-fill fs-4"></i>
+                </div>
+                <h6 class="fw-bold text-dark mb-1">Konfirmasi Penghapusan</h6>
+                <p class="text-muted small mb-0" id="confirmDeleteMessage">Apakah Anda yakin ingin menghapus data surat terpilih?</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 px-3 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnExecuteDelete" onclick="executeBatchDelete()">Hapus Sekarang</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL SURAT TUGAS -->
+<div class="modal fade" id="modalImportSuratTugas" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-file-earmark-excel me-1 text-success"></i> Import Surat Tugas dari Excel</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/surat/surat_tugas/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (<code>.xlsx</code> / <code>.xls</code>) data Surat Tugas:</span>
+                        <a href="/surat/surat_tugas/download-template" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm text-decoration-none" style="font-size: 0.76rem;">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </a>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls" required>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">
+                        Kolom yang didukung: <strong>Nomor Surat, Tanggal Surat, Penerima / Petugas, Tujuan / Kegiatan, Wilayah, Akun Anggaran, Tanggal Kegiatan</strong>
+                    </small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <a href="/surat/surat_tugas/download-template" class="btn btn-link btn-sm text-primary text-decoration-none p-0">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">Upload & Import</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const pegawaiData = <%- JSON.stringify(safePegawaiList) %>;
+let generatedPreviewData = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const elTgl = document.getElementById('inputTanggalSurat');
+    if (elTgl) elTgl.value = today;
+    renderDynamicInputRows();
+    filterTableSuratTugas();
+});
+
+function exportSuratTugasExcel() {
+    window.location.href = '/surat/surat_tugas/export-excel';
+}
+
+function formatIndoDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const day = d.getDate();
+    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function formatRentangTanggalKegiatan(tglMulaiStr, tglSelesaiStr) {
+    if (!tglMulaiStr) return '-';
+    if (!tglSelesaiStr || tglMulaiStr === tglSelesaiStr) {
+        return formatIndoDate(tglMulaiStr);
+    }
+
+    const d1 = new Date(tglMulaiStr);
+    const d2 = new Date(tglSelesaiStr);
+
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
+        return `${tglMulaiStr} s.d ${tglSelesaiStr}`;
+    }
+
+    const day1 = d1.getDate();
+    const day2 = d2.getDate();
+    const month1 = d1.getMonth();
+    const month2 = d2.getMonth();
+    const year1 = d1.getFullYear();
+    const year2 = d2.getFullYear();
+
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    if (month1 !== month2 || year1 !== year2) {
+        return `${day1} ${months[month1]} - ${day2} ${months[month2]} ${year2}`;
+    }
+
+    return `${day1} - ${day2} ${months[month1]} ${year1}`;
+}
+
+function getJabatanPenandatanganST(namaTTD) {
+    if (!namaTTD) return 'Plt. Kepala BPS Bangka Tengah';
+    const cleanNama = namaTTD.toLowerCase().trim();
+    
+    if (cleanNama.includes('udur')) {
+        return `a.n. Kepala BPS Bangka Tengah<br>Kasubbag Umum`;
+    }
+
+    const matched = pegawaiData.find(p => {
+        const pNama = (p.nama || '').toLowerCase().trim();
+        return pNama === cleanNama || pNama.includes(cleanNama) || cleanNama.includes(pNama);
+    });
+
+    if (matched && matched.jabatan && matched.jabatan !== '-') {
+        return matched.jabatan.trim();
+    }
+
+    if (cleanNama.includes('sigit')) {
+        return 'Plt. Kepala BPS Bangka Tengah';
+    }
+
+    return 'Kepala BPS Bangka Tengah';
+}
+
+function cariPegawai(nama) {
+    if (!nama || nama.toLowerCase().includes('terlampir')) return null;
+    const q = nama.toLowerCase().trim();
+    let found = pegawaiData.find(p => p.nama.toLowerCase().trim() === q);
+    if (found) return found;
+    found = pegawaiData.find(p => p.nama.toLowerCase().includes(q) || q.includes(p.nama.toLowerCase()));
+    return found || null;
+}
+
+function openEditModalSuratTugas(s) {
+    document.getElementById('formEditSuratTugas').action = `/surat/surat_tugas/edit/${s.id}`;
+    document.getElementById('editNomorSurat').value = s.nomor_surat || '';
+    
+    // Set nilai nomor SPD pada modal edit
+    const elNoSpd = document.getElementById('editNomorSPD');
+    if (elNoSpd) {
+        elNoSpd.value = s.nomor_spd || '';
+    }
+
+    document.getElementById('editTanggalSurat').value = s.tanggal_surat || '';
+    document.getElementById('editKategori').value = s.kategori || 'Organik';
+    document.getElementById('editPenerima').value = s.penerima || '';
+    document.getElementById('editWilayahTugas').value = s.wilayah_tugas || '';
+    document.getElementById('editTujuan').value = s.tujuan || '';
+    document.getElementById('editTanggalKegiatan').value = s.tanggal_kegiatan || s.tanggal_surat || '';
+    document.getElementById('editAnggaranKode').value = s.anggaran_kode || '';
+    document.getElementById('editPenandatangan').value = s.penandatangan || 'Ir. Sigit Wibowo M.M.';
+    
+    new bootstrap.Modal(document.getElementById('modalEditSuratTugas')).show();
+}
+
+function renderDynamicInputRows(importedNames = null) {
+    const tbody = document.getElementById('tbodyDynamicRows');
+    const today = document.getElementById('inputTanggalSurat').value || new Date().toISOString().split('T')[0];
+
+    if (importedNames && Array.isArray(importedNames) && importedNames.length > 0) {
+        document.getElementById('inputJumlah').value = importedNames.length;
+        tbody.innerHTML = '';
+        importedNames.forEach((nama, i) => {
+            const tr = document.createElement('tr');
+            tr.className = 'dynamic-penerima-row';
+            tr.innerHTML = `
+                <td class="text-center fw-bold small">${i + 1}</td>
+                <td>
+                    <div class="input-group input-group-sm">
+                        <input list="listPegawai_${i}" class="form-control input-penerima" value="${nama}" placeholder="Pilih Pegawai atau Terlampir..." required>
+                        <button class="btn btn-outline-secondary" type="button" onclick="setRowTerlampir(this)">Terlampir</button>
+                    </div>
+                    <datalist id="listPegawai_${i}">
+                        <option value="Terlampir">Petugas Terlampir</option>
+                        ${pegawaiData.map(p => `<option value="${p.nama}">${p.jabatan || '-'}</option>`).join('')}
+                    </datalist>
+                </td>
+                <td><input type="text" class="form-control form-control-sm input-wilayah" placeholder="Contoh: Kec. Koba" value="Kec. Koba"></td>
+                <td><input type="date" class="form-control form-control-sm input-tgl-mulai" value="${today}"></td>
+                <td><input type="date" class="form-control form-control-sm input-tgl-selesai" value="${today}"></td>
+            `;
+            tbody.appendChild(tr);
+        });
+        processReview();
+        return;
+    }
+
+    const count = parseInt(document.getElementById('inputJumlah').value) || 1;
+    tbody.innerHTML = '';
+
+    for (let i = 0; i < count; i++) {
+        const tr = document.createElement('tr');
+        tr.className = 'dynamic-penerima-row';
+        tr.innerHTML = `
+            <td class="text-center fw-bold small">${i + 1}</td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <input list="listPegawai_${i}" class="form-control input-penerima" placeholder="Pilih Pegawai atau Terlampir..." required>
+                    <button class="btn btn-outline-secondary" type="button" onclick="setRowTerlampir(this)">Terlampir</button>
+                </div>
+                <datalist id="listPegawai_${i}">
+                    <option value="Terlampir">Petugas Terlampir</option>
+                    ${pegawaiData.map(p => `<option value="${p.nama}">${p.jabatan || '-'}</option>`).join('')}
+                </datalist>
+            </td>
+            <td><input type="text" class="form-control form-control-sm input-wilayah" placeholder="Contoh: Kec. Koba" value="Kec. Koba"></td>
+            <td><input type="date" class="form-control form-control-sm input-tgl-mulai" value="${today}"></td>
+            <td><input type="date" class="form-control form-control-sm input-tgl-selesai" value="${today}"></td>
+        `;
+        tbody.appendChild(tr);
+    }
+}
+
+// Fungsi Membaca File Excel Petugas Instan via SheetJS di Modal
+// Fungsi Membaca File Excel Petugas Instan via SheetJS di Modal
+function importPetugasFromExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            
+            // Konversi sheet ke JSON (array of objects atau array of arrays)
+            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+            let importedData = [];
+            
+            // Lewati baris header (index 0), baca baris data selanjutnya
+            for (let i = 1; i < rows.length; i++) {
+                const r = rows[i];
+                if (r && r.length > 0) {
+                    const nama = r[0] ? String(r[0]).trim() : '';
+                    const wilayah = r[1] ? String(r[1]).trim() : 'Kec. Koba';
+                    const tglMulai = r[2] ? parseExcelDate(r[2]) : new Date().toISOString().split('T')[0];
+                    const tglSelesai = r[3] ? parseExcelDate(r[3]) : tglMulai;
+
+                    if (nama && !['nama petugas', 'penerima', 'nama', 'petugas'].includes(nama.toLowerCase())) {
+                        importedData.push({ nama, wilayah, tglMulai, tglSelesai });
+                    }
+                }
+            }
+
+            if (importedData.length > 0) {
+                renderDynamicRowsFromExcel(importedData);
+                alert(`Berhasil memuat ${importedData.length} data petugas dari Excel!`);
+            } else {
+                alert('Tidak ditemukan data petugas yang valid di dalam file Excel.');
+            }
+        } catch (err) {
+            alert('Gagal membaca file Excel: ' + err.message);
+        }
+        event.target.value = ''; // Reset input file
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+// Helper untuk parse tanggal dari Excel serial number atau string tanggal
+function parseExcelDate(val) {
+    if (!val) return new Date().toISOString().split('T')[0];
+    if (typeof val === 'number') {
+        const utc_days = Math.floor(val - 25569);
+        const utc_value = utc_days * 86400;
+        const date_info = new Date(utc_value * 1000);
+        return date_info.toISOString().split('T')[0];
+    }
+    // Jika format string tanggal
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) {
+        return d.toISOString().split('T')[0];
+    }
+    return val;
+}
+
+function renderDynamicRowsFromExcel(dataList) {
+    const tbody = document.getElementById('tbodyDynamicRows');
+    document.getElementById('inputJumlah').value = dataList.length;
+    tbody.innerHTML = '';
+
+    dataList.forEach((item, i) => {
+        const tr = document.createElement('tr');
+        tr.className = 'dynamic-penerima-row';
+        tr.innerHTML = `
+            <td class="text-center fw-bold small">${i + 1}</td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <input list="listPegawai_${i}" class="form-control input-penerima" value="${item.nama}" placeholder="Pilih Pegawai atau Terlampir..." required>
+                    <button class="btn btn-outline-secondary" type="button" onclick="setRowTerlampir(this)">Terlampir</button>
+                </div>
+                <datalist id="listPegawai_${i}">
+                    <option value="Terlampir">Petugas Terlampir</option>
+                    ${pegawaiData.map(p => `<option value="${p.nama}">${p.jabatan || '-'}</option>`).join('')}
+                </datalist>
+            </td>
+            <td><input type="text" class="form-control form-control-sm input-wilayah" value="${item.wilayah}"></td>
+            <td><input type="date" class="form-control form-control-sm input-tgl-mulai" value="${item.tglMulai}"></td>
+            <td><input type="date" class="form-control form-control-sm input-tgl-selesai" value="${item.tglSelesai}"></td>
+        `;
+        tbody.appendChild(tr);
+    });
+    processReview();
+}
+
+function setRowTerlampir(btn) {
+    const input = btn.closest('tr').querySelector('.input-penerima');
+    input.value = 'Terlampir';
+    processReview();
+}
+
+function setSemuaTerlampirST() {
+    document.querySelectorAll('.input-penerima').forEach(inp => inp.value = 'Terlampir');
+    processReview();
+}
+
+function copyWilayahOnly() {
+    const rows = document.querySelectorAll('.dynamic-penerima-row');
+    if (rows.length <= 1) return;
+    const firstWilayah = rows[0].querySelector('.input-wilayah').value;
+    rows.forEach((row, idx) => {
+        if (idx > 0) row.querySelector('.input-wilayah').value = firstWilayah;
+    });
+    processReview();
+}
+
+function copyDatesOnly() {
+    const rows = document.querySelectorAll('.dynamic-penerima-row');
+    if (rows.length <= 1) return;
+    const firstTglMulai = rows[0].querySelector('.input-tgl-mulai').value;
+    const firstTglSelesai = rows[0].querySelector('.input-tgl-selesai').value;
+    rows.forEach((row, idx) => {
+        if (idx > 0) {
+            row.querySelector('.input-tgl-mulai').value = firstTglMulai;
+            row.querySelector('.input-tgl-selesai').value = firstTglSelesai;
+        }
+    });
+    processReview();
+}
+
+function copyFirstRowToAll() {
+    copyWilayahOnly();
+    copyDatesOnly();
+}
+
+async function processReview() {
+    const jumlah = document.getElementById('inputJumlah').value;
+    const tanggal_surat = document.getElementById('inputTanggalSurat').value;
+    const kategori = document.getElementById('inputKategori').value;
+    const tujuan = document.getElementById('inputTujuan').value.trim();
+    const anggaran_kode = document.getElementById('inputAnggaran').value.trim() || '2904.BMA.006.005.A.524113';
+    const penandatangan = document.getElementById('inputPenandatangan').value;
+
+    if (!tujuan) return;
+
+    const items = [];
+    document.querySelectorAll('.dynamic-penerima-row').forEach(tr => {
+        const tglMulai = tr.querySelector('.input-tgl-mulai').value;
+        const tglSelesai = tr.querySelector('.input-tgl-selesai').value;
+        const namaPenerima = tr.querySelector('.input-penerima').value.trim() || 'Terlampir';
+        const isTerlampir = namaPenerima.toLowerCase().includes('terlampir');
+        const found = cariPegawai(namaPenerima);
+
+        const formattedRentang = formatRentangTanggalKegiatan(tglMulai || tanggal_surat, tglSelesai || tglMulai || tanggal_surat);
+
+        items.push({
+            penerima: isTerlampir ? 'Terlampir' : (found ? found.nama : namaPenerima),
+            nip: isTerlampir ? 'Terlampir' : (found && found.nip ? found.nip : '-'),
+            jabatan_pegawai: isTerlampir ? 'Terlampir' : (found && found.jabatan ? found.jabatan : 'Statistisi Ahli Pertama'),
+            wilayah_tugas: tr.querySelector('.input-wilayah').value.trim() || 'Kec. Koba',
+            tanggal_kegiatan: formattedRentang,
+            penandatangan: penandatangan
+        });
+    });
+
+    const res = await fetch('/surat/surat_tugas/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jumlah, tanggal_surat, kategori, tujuan, anggaran_kode, penandatangan, items })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+        generatedPreviewData = data.previewList.map((it, idx) => {
+            const sourceItem = items[idx] || {};
+            return {
+                ...it,
+                penerima: sourceItem.penerima || it.penerima,
+                nip: sourceItem.nip || '-',
+                jabatan_pegawai: sourceItem.jabatan_pegawai || 'Statistisi Ahli Pertama',
+                wilayah_tugas: it.wilayah_tugas || sourceItem.wilayah_tugas || 'Kec. Koba',
+                tanggal_kegiatan: sourceItem.tanggal_kegiatan || it.tanggal_kegiatan || tanggal_surat,
+                penandatangan: penandatangan
+            };
+        });
+        
+        const listContent = document.getElementById('previewListContent');
+        listContent.innerHTML = generatedPreviewData.map(it => `
+            <div class="d-flex justify-content-between py-1 border-bottom border-primary-subtle">
+                <span class="font-monospace fw-bold text-primary">${it.nomor_surat}</span>
+                <span class="text-secondary">${it.penerima} &bull; ${it.wilayah_tugas} (${it.tanggal_kegiatan})</span>
+            </div>
+        `).join('');
+
+        const renderArea = document.getElementById('modalDocumentRenderArea');
+        let docHtml = '';
+
+        generatedPreviewData.forEach(item => {
+            const formattedDate = formatIndoDate(item.tanggal_surat || tanggal_surat);
+            const tglKegiatanText = item.tanggal_kegiatan || item.tanggal_surat || tanggal_surat;
+            const isTerlampir = (item.penerima || '').toLowerCase().includes('terlampir');
+
+            let displayJabatan = 'Terlampir';
+            if (!isTerlampir) {
+                let rawJabatan = item.jabatan_pegawai || 'Statistisi Ahli Pertama';
+                rawJabatan = rawJabatan.replace(/BPS Kabupaten Bangka Tengah/gi, '').trim();
+                displayJabatan = `${rawJabatan}  BPS Kabupaten Bangka Tengah`;
+            }
+
+            const kepadaFormatted = isTerlampir
+                ? `<strong>Terlampir</strong>/ NIP :  Terlampir`
+                : `<strong>${item.penerima || '-'}</strong>/ NIP :  ${item.nip || '-'}`;
+
+            const labelJabatanTTD = getJabatanPenandatanganST(item.penandatangan || penandatangan);
+
+            docHtml += `
+            <div class="modal-doc-page-1 modal-pdf-render-page">
+                <div class="modal-kop-center">
+                    <img src="/img/bps.png" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Badan_Pusat_Statistik_Logo.svg/200px-Badan_Pusat_Statistik_Logo.svg.png'">
+                    <div class="instansi-text">Badan Pusat Statistik Kabupaten Bangka Tengah</div>
+                </div>
+
+                <div class="modal-surat-title">SURAT TUGAS</div>
+                <div class="modal-surat-nomor">Nomor : ${item.nomor_surat}</div>
+
+                <table class="modal-table-ruler" style="margin-bottom: 12px;">
+                    <tr>
+                        <td class="modal-td-label">Menimbang</td>
+                        <td class="modal-td-colon">:</td>
+                        <td class="modal-td-content">Bahwa untuk kepentingan dinas perlu menugaskan Nama  yang tersebut dalam surat tugas ini ;</td>
+                    </tr>
+                    <tr>
+                        <td class="modal-td-label" style="padding-top: 6px;">Mengingat</td>
+                        <td class="modal-td-colon" style="padding-top: 6px;">:</td>
+                        <td class="modal-td-content" style="padding-top: 6px;">
+                            <ol class="modal-ordered-legal">
+                                <li>Undang-undang No. 16 tahun 1997 tentang Statistik;</li>
+                                <li>Undang-undang No. 1 tahun 2004 tentang Perbendaharaan Negara;</li>
+                                <li>Peraturan Pemerintah No. 51 Tahun 1999 tentang Penyelenggaraan Statistik;</li>
+                                <li>Peraturan Presiden No. 1 Tahun 2025 tentang Badan Pusat Statistik;</li>
+                                <li>Peraturan Kepala Badan Pusat Statistik No.2 Tahun 2025 tentang Organisasi dan Tata Kerja Badan Pusat Statistik;</li>
+                                <li>Peraturan Badan Pusat Statistik No. 3 Tahun 2026 Tentang Organisasi dan Tata Kerja Badan Pusat Statistik Provinsi dan Badan Pusat Statistik Kabupaten/Kota.</li>
+                            </ol>
+                        </td>
+                    </tr>
+                </table>
+
+                <div style="text-align: center; font-weight: bold; margin: 22px 0 16px 0;">Memberi Perintah :</div>
+
+                <table class="modal-table-perintah" style="margin-bottom: 16px;">
+                    <tr>
+                        <td class="modal-td-label">Kepada</td>
+                        <td class="modal-td-colon">:</td>
+                        <td class="modal-td-content">${kepadaFormatted}</td>
+                    </tr>
+                    <tr>
+                        <td class="modal-td-label">Jabatan</td>
+                        <td class="modal-td-colon">:</td>
+                        <td class="modal-td-content">${displayJabatan}</td>
+                    </tr>
+                    <tr>
+                        <td class="modal-td-label">Tujuan Tugas</td>
+                        <td class="modal-td-colon">:</td>
+                        <td class="modal-td-content">${item.tujuan || tujuan} di ${item.wilayah_tugas || 'Koba, Namang, Simpang Katis'}</td>
+                    </tr>
+                    <tr>
+                        <td class="modal-td-label">Jangka Waktu</td>
+                        <td class="modal-td-colon">:</td>
+                        <td class="modal-td-content">${tglKegiatanText}</td>
+                    </tr>
+                    <tr>
+                        <td class="modal-td-label">Pembebanan</td>
+                        <td class="modal-td-colon">:</td>
+                        <td class="modal-td-content">${item.anggaran_kode || anggaran_kode}</td>
+                    </tr>
+                </table>
+
+                <div style="width: 100%; margin-top: 16px; display: flex; justify-content: flex-end;">
+                    <div class="modal-ttd-container">
+                        <div>Koba, ${formattedDate}</div>
+                        <div style="margin-bottom: 70px; line-height: 1.25;">${labelJabatanTTD}</div>
+                        <div style="font-weight: bold;">${item.penandatangan || penandatangan}</div>
+                    </div>
+                </div>
+
+                <img src="/img/barcode.jpg" class="modal-bottom-barcode" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=BPS_BANGKA_TENGAH'">
+            </div>
+
+            <div class="modal-doc-page-2 modal-pdf-render-page">
+                <table class="modal-lampiran-header-table">
+                    <tr>
+                        <td style="width: 200px;">Lampiran Surat Tugas Nomor</td>
+                        <td style="width: 15px; text-align: center;">:</td>
+                        <td>${item.nomor_surat}</td>
+                    </tr>
+                    <tr>
+                        <td>Tanggal</td>
+                        <td style="text-align: center;">:</td>
+                        <td>${formattedDate}</td>
+                    </tr>
+                </table>
+
+                <div class="modal-lampiran-doc-title">
+                    Daftar Kunjungan Pemeriksaan Lapangan ${(item.tujuan || tujuan || '').replace(/^Pemeriksaan Lapangan\s*/i, '')} di ${(item.wilayah_tugas || 'Kecamatan Koba')}
+                </div>
+
+                <table class="modal-table-lampiran-full">
+                    <thead>
+                        <tr>
+                            <th style="width: 32%;">Responden</th>
+                            <th style="width: 25%;">Tanggal Kunjungan</th>
+                            <th style="width: 43%;">Tanda Tangan<br>Responden</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${Array.from({length: 12}).map(() => `
+                            <tr>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+
+                <div style="width: 100%; margin-top: 20px; display: flex; justify-content: flex-end;">
+                    <div class="modal-ttd-lampiran-box">
+                        <div>Mengetahui,</div>
+                        <div style="margin-bottom: 60px; line-height: 1.25;">${labelJabatanTTD}</div>
+                        <div style="font-weight: bold;">${item.penandatangan || penandatangan}</div>
+                    </div>
+                </div>
+            </div>
+            `;
+        });
+
+        renderArea.innerHTML = docHtml;
+        document.getElementById('modalPageBadge').textContent = `${generatedPreviewData.length * 2} Halaman (${generatedPreviewData.length} Surat Tugas + ${generatedPreviewData.length} Lampiran)`;
+        
+        document.getElementById('modalPreviewSection').classList.remove('d-none');
+        document.getElementById('btnSimpanSurat').classList.remove('d-none');
+    }
+}
+
+async function downloadModalPDF() {
+    const pages = document.querySelectorAll('.modal-pdf-render-page');
+    if (pages.length === 0) return;
+
+    const btn = document.getElementById('btnDownloadFromModal');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunduh...';
+
+    const isolateContainer = document.createElement('div');
+    isolateContainer.style.position = 'fixed';
+    isolateContainer.style.left = '-9999px';
+    isolateContainer.style.top = '0';
+    isolateContainer.style.width = '210mm';
+    isolateContainer.style.backgroundColor = '#ffffff';
+    isolateContainer.style.zIndex = '-9999';
+    document.body.appendChild(isolateContainer);
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'mm',
+            format: 'a4',
+            compress: true
+        });
+
+        for (let i = 0; i < pages.length; i++) {
+            const clone = pages[i].cloneNode(true);
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.transform = 'none';
+            isolateContainer.innerHTML = '';
+            isolateContainer.appendChild(clone);
+
+            const canvas = await html2canvas(clone, {
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff',
+                windowWidth: 1200
+            });
+            
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            if (i > 0) pdf.addPage('a4', 'portrait');
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        }
+
+        pdf.save(`Draft_Surat_Tugas_${Date.now()}.pdf`);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF';
+    } catch(e) {
+        alert('Gagal mendownload PDF: ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF';
+    } finally {
+        document.body.removeChild(isolateContainer);
+    }
+}
+
+// Fungsi untuk mendownload template Excel petugas langsung di browser menggunakan SheetJS
+function downloadTemplatePetugasClient() {
+    const today = new Date().toISOString().split('T')[0];
+    const templateData = [
+        {
+            'Nama Petugas': 'Andi Saputra',
+            'Wilayah Tugas': 'Kec. Koba',
+            'Mulai Kegiatan': today,
+            'Selesai Kegiatan': today
+        },
+        {
+            'Nama Petugas': 'Siti Rahma',
+            'Wilayah Tugas': 'Kec. Namang',
+            'Mulai Kegiatan': today,
+            'Selesai Kegiatan': today
+        }
+    ];
+
+    const worksheet = XLSX.utils.json_to_sheet(templateData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template_Petugas');
+    XLSX.writeFile(workbook, 'Template_Import_Petugas.xlsx');
+}
+async function saveBatchSurat() {
+    const tanggal_surat = document.getElementById('inputTanggalSurat').value;
+    const kategori = document.getElementById('inputKategori').value;
+    const tujuan = document.getElementById('inputTujuan').value.trim();
+    const anggaran_kode = document.getElementById('inputAnggaran').value.trim() || '2904.BMA.006.005.A.524113';
+    const penandatangan = document.getElementById('inputPenandatangan').value;
+
+    if (!tujuan) {
+        alert('Tujuan Tugas wajib diisi!');
+        document.getElementById('inputTujuan').focus();
+        return;
+    }
+
+    if (!tanggal_surat) {
+        alert('Tanggal Surat wajib diisi!');
+        document.getElementById('inputTanggalSurat').focus();
+        return;
+    }
+
+    const items = [];
+    let isValidRows = true;
+
+    document.querySelectorAll('.dynamic-penerima-row').forEach(tr => {
+        const tglMulai = tr.querySelector('.input-tgl-mulai').value;
+        const tglSelesai = tr.querySelector('.input-tgl-selesai').value;
+        const inputPenerimaEl = tr.querySelector('.input-penerima');
+        const namaPenerima = inputPenerimaEl.value.trim();
+
+        if (!namaPenerima) {
+            isValidRows = false;
+            inputPenerimaEl.focus();
+            return;
+        }
+
+        const isTerlampir = namaPenerima.toLowerCase().includes('terlampir');
+        const found = cariPegawai(namaPenerima);
+        const formattedRentang = formatRentangTanggalKegiatan(tglMulai || tanggal_surat, tglSelesai || tglMulai || tanggal_surat);
+
+        items.push({
+            tanggal_surat: tanggal_surat,
+            kategori: kategori,
+            tujuan: tujuan,
+            anggaran_kode: anggaran_kode,
+            penandatangan: penandatangan,
+            penerima: isTerlampir ? 'Terlampir' : (found ? found.nama : namaPenerima),
+            wilayah_tugas: tr.querySelector('.input-wilayah').value.trim() || 'Kec. Koba',
+            tanggal_kegiatan: formattedRentang
+        });
+    });
+
+    if (!isValidRows) {
+        alert('Mohon lengkapi nama penerima / petugas pada semua baris!');
+        return;
+    }
+
+    const btnSimpan = document.getElementById('btnSimpanSurat');
+    btnSimpan.disabled = true;
+    btnSimpan.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+
+    try {
+        const resSave = await fetch('/surat/surat_tugas/save-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+
+        const resultSave = await resSave.json();
+        if (resultSave.success) {
+            window.location.reload();
+        } else {
+            alert('Gagal menyimpan surat tugas: ' + (resultSave.message || 'Kesalahan database'));
+            btnSimpan.disabled = false;
+            btnSimpan.innerHTML = '<i class="bi bi-send-check me-1"></i> Simpan & Terbitkan';
+        }
+    } catch (e) {
+        alert('Terjadi kesalahan sistem: ' + e.message);
+        btnSimpan.disabled = false;
+        btnSimpan.innerHTML = '<i class="bi bi-send-check me-1"></i> Simpan & Terbitkan';
+    }
+}
+
+function enableSelectMode() {
+    document.getElementById('normalActionGroup').classList.add('d-none');
+    document.getElementById('normalActionGroup').classList.remove('d-flex');
+
+    const selGroup = document.getElementById('selectActionGroup');
+    selGroup.classList.remove('d-none');
+    selGroup.classList.add('d-flex');
+
+    document.querySelectorAll('.th-select-col, .td-select-col').forEach(el => {
+        el.classList.remove('d-none');
+    });
+}
+
+function disableSelectMode() {
+    document.getElementById('selectActionGroup').classList.add('d-none');
+    document.getElementById('selectActionGroup').classList.remove('d-flex');
+
+    const normGroup = document.getElementById('normalActionGroup');
+    normGroup.classList.remove('d-none');
+    normGroup.classList.add('d-flex');
+
+    document.querySelectorAll('.th-select-col, .td-select-col').forEach(el => {
+        el.classList.add('d-none');
+    });
+
+    document.querySelectorAll('.surat-check').forEach(cb => cb.checked = false);
+    const masterCheck = document.getElementById('checkAllMaster');
+    if (masterCheck) masterCheck.checked = false;
+    handleRowCheckChange();
+}
+
+function toggleSelectAllBtn() {
+    const visibleCheckboxes = Array.from(document.querySelectorAll('.surat-check')).filter(cb => {
+        return cb.closest('tr').style.display !== 'none';
+    });
+
+    const isAllChecked = visibleCheckboxes.every(cb => cb.checked);
+    visibleCheckboxes.forEach(cb => cb.checked = !isAllChecked);
+
+    const btnText = document.getElementById('selectAllBtnText');
+    if (btnText) btnText.textContent = isAllChecked ? 'Pilih Semua' : 'Batal Pilih Semua';
+
+    const masterCheck = document.getElementById('checkAllMaster');
+    if (masterCheck) masterCheck.checked = !isAllChecked;
+
+    handleRowCheckChange();
+}
+
+function handleMasterCheckbox(master) {
+    document.querySelectorAll('.surat-check').forEach(cb => {
+        const row = cb.closest('tr');
+        if (row && row.style.display !== 'none') {
+            cb.checked = master.checked;
+        }
+    });
+    handleRowCheckChange();
+}
+
+function handleRowCheckChange() {
+    const checked = document.querySelectorAll('.surat-check:checked');
+    const deleteBtn = document.getElementById('btnDeleteSelected');
+    const countText = document.getElementById('selectedCountText');
+
+    countText.textContent = checked.length;
+    deleteBtn.disabled = (checked.length === 0);
+}
+
+function openConfirmDeleteModal() {
+    const checked = document.querySelectorAll('.surat-check:checked');
+    if (checked.length === 0) return;
+
+    document.getElementById('confirmDeleteMessage').textContent = 
+        `Apakah Anda yakin ingin menghapus ${checked.length} data surat tugas terpilih?`;
+    
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteSurat')).show();
+}
+
+function executeBatchDelete() {
+    const checkedBoxes = document.querySelectorAll('.surat-check:checked');
+    if (checkedBoxes.length === 0) return;
+
+    const btn = document.getElementById('btnExecuteDelete');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/surat/surat_tugas/delete-multiple';
+
+    checkedBoxes.forEach(cb => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ids';
+        input.value = cb.value;
+        form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function filterTableSuratTugas() {
+    const query = document.getElementById('searchSuratTugasInput').value.toLowerCase();
+    const selectedKategori = document.getElementById('filterKategori').value;
+    const selectedBulan = document.getElementById('filterBulan').value;
+    const selectedTahun = document.getElementById('filterTahun').value;
+    const rows = document.querySelectorAll('.surat-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const rowText = row.textContent.toLowerCase();
+        const rowKategori = row.getAttribute('data-kategori');
+        const rowTanggal = row.getAttribute('data-tanggal') || '';
+
+        const matchQuery = rowText.includes(query);
+        const matchKategori = (selectedKategori === '' || rowKategori === selectedKategori);
+
+        let matchBulan = true;
+        let matchTahun = true;
+
+        if (rowTanggal.length >= 10) {
+            const parts = rowTanggal.split('-');
+            const thn = parts[0];
+            const bln = parts[1];
+            if (selectedBulan && bln !== selectedBulan) matchBulan = false;
+            if (selectedTahun && thn !== selectedTahun) matchTahun = false;
+        } else if (selectedBulan || selectedTahun) {
+            matchBulan = false;
+            matchTahun = false;
+        }
+
+        if (matchQuery && matchKategori && matchBulan && matchTahun) {
+            row.style.display = '';
+            visibleCount++;
+            const noCell = row.querySelector('.col-no');
+            if (noCell) noCell.textContent = visibleCount;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    document.getElementById('countFiltered').textContent = visibleCount;
+}
+
+const sortDirections = {};
+function toggleDirectSort(colIndex, thElement) {
+    const currentOrder = sortDirections[colIndex] === 'asc' ? 'desc' : 'asc';
+    sortDirections[colIndex] = currentOrder;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up small text-muted sort-icon';
+    });
+
+    const icon = thElement.querySelector('.sort-icon');
+    if (icon) {
+        icon.className = currentOrder === 'asc' 
+            ? 'bi bi-sort-alpha-down small text-primary fw-bold sort-icon' 
+            : 'bi bi-sort-alpha-up-alt small text-primary fw-bold sort-icon';
+    }
+
+    const tbody = document.getElementById('tbodySuratTugas');
+    const rows = Array.from(tbody.querySelectorAll('.surat-row'));
+    const actualColIndex = document.querySelector('.th-select-col').classList.contains('d-none') ? colIndex : (colIndex + 1);
+
+    rows.sort((a, b) => {
+        let valA = a.children[actualColIndex].textContent.trim();
+        let valB = b.children[actualColIndex].textContent.trim();
+        
+        return currentOrder === 'asc' 
+            ? valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' }) 
+            : valB.localeCompare(valA, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    rows.forEach((row, idx) => {
+        tbody.appendChild(row);
+    });
+
+    let visibleIdx = 1;
+    rows.forEach(row => {
+        if (row.style.display !== 'none') {
+            const noCell = row.querySelector('.col-no');
+            if (noCell) noCell.textContent = visibleIdx++;
+        }
+    });
+}
+</script>
+
+<%- include('footer') %>

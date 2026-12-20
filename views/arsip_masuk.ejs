@@ -1,0 +1,597 @@
+<%- include('header') %>
+
+<!-- Library Kompresi PDF & Gambar -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+</script>
+
+<!-- Header Judul, Tombol Tambah, & Search Kanan Atas -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0 text-dark">Arsip Surat Masuk</h3>
+        <small class="text-muted">Total terdaftar: <strong><%= suratMasuk.length %></strong> surat (<span id="countFiltered"><%= suratMasuk.length %></span> tampil)</small>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-primary btn-sm shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalTambahSuratMasuk">
+            <i class="bi bi-plus-square me-1"></i> Tambah Surat Masuk
+        </button>
+        <div class="d-flex align-items-center gap-2">
+            <span class="small text-muted fw-semibold">Cari:</span>
+            <div style="width: 240px;">
+                <input type="text" id="searchSuratInput" class="form-control form-control-sm border-slate-200 shadow-sm" placeholder="Cari di semua kolom..." onkeyup="filterTableSuratMasuk()">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Baris Filter Bulan dan Tahun -->
+<div class="d-flex flex-wrap align-items-center mb-3 gap-2">
+    <div>
+        <select id="filterBulanMasuk" class="form-select form-select-sm" onchange="filterArsipMasukTable()" style="width: 140px;">
+            <option value="">Semua Bulan</option>
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+        </select>
+    </div>
+
+    <div>
+        <select id="filterTahunMasuk" class="form-select form-select-sm" onchange="filterArsipMasukTable()" style="width: 110px;">
+            <option value="">Semua Tahun</option>
+            <option value="2026" selected>2026</option>
+            <option value="2027">2027</option>
+            <option value="2028">2028</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+        </select>
+    </div>
+</div>
+
+
+<!-- Container Card Tabel Ringkas & 1 Baris -->
+<div class="table-container-card">
+    <div class="table-responsive" style="max-height: 650px; overflow-y: auto;">
+        <table class="table table-emonev mb-0 align-middle table-hover text-nowrap" id="tableSuratMasuk" style="font-size: 0.84rem;">
+            <thead class="sticky-top">
+                <tr>
+                    <th style="width: 45px; padding: 0.5rem 0.6rem;" class="text-center">No</th>
+                    
+                    <!-- No Urut Surat Masuk -->
+                    <th style="width: 90px; padding: 0.5rem 0.6rem;" class="text-center">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>No. Urut</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none p-0" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(1, 'asc')"><i class="bi bi-sort-numeric-down me-2 text-muted"></i>Terkecil</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(1, 'desc')"><i class="bi bi-sort-numeric-up-alt me-2 text-muted"></i>Terbesar</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- Nomor Surat -->
+                    <th style="width: 190px; padding: 0.5rem 0.6rem;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Nomor Surat</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none p-0" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(2, 'asc')"><i class="bi bi-sort-alpha-down me-2 text-muted"></i>Urutkan A &rarr; Z</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(2, 'desc')"><i class="bi bi-sort-alpha-up-alt me-2 text-muted"></i>Urutkan Z &rarr; A</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- Pengirim -->
+                    <th style="width: 220px; padding: 0.5rem 0.6rem;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Pengirim / Asal</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none p-0" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(3, 'asc')"><i class="bi bi-sort-alpha-down me-2 text-muted"></i>Urutkan Pengirim A-Z</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(3, 'desc')"><i class="bi bi-sort-alpha-up-alt me-2 text-muted"></i>Urutkan Pengirim Z-A</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- Perihal -->
+                    <th style="min-width: 240px; padding: 0.5rem 0.6rem;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Perihal</span>
+                            <div class="dropdown">
+                                <button class="btn btn-link btn-sort-header text-decoration-none p-0" data-bs-toggle="dropdown">
+                                    <i class="bi bi-arrow-down-up small"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small border-0 py-1">
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(4, 'asc')"><i class="bi bi-sort-alpha-down me-2 text-muted"></i>Urutkan A &rarr; Z</button></li>
+                                    <li><button class="dropdown-item" onclick="sortTableSurat(4, 'desc')"><i class="bi bi-sort-alpha-up-alt me-2 text-muted"></i>Urutkan Z &rarr; A</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </th>
+
+                    <!-- Tanggal Surat -->
+                    <th style="width: 110px; padding: 0.5rem 0.6rem;" class="text-center">Tgl Surat</th>
+
+                    <!-- Tanggal Masuk -->
+                    <th style="width: 110px; padding: 0.5rem 0.6rem;" class="text-center">Tgl Masuk</th>
+
+                    <!-- Berkas File -->
+                    <th style="width: 90px; padding: 0.5rem 0.6rem;" class="text-center">Berkas</th>
+
+                    <!-- Aksi -->
+                    <th style="width: 110px; padding: 0.5rem 0.6rem;" class="text-center">Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tbodySuratMasuk">
+                <% if (suratMasuk.length === 0) { %>
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox display-6 d-block mb-1 text-secondary"></i>
+                            Belum ada arsip surat masuk.
+                        </td>
+                    </tr>
+                <% } else { %>
+                    <% suratMasuk.forEach((s, idx) => { 
+                        let fileList = [];
+                        try { if (s.files_json) fileList = JSON.parse(s.files_json); } catch(e) { fileList = []; }
+                        const hasFiles = fileList.length > 0;
+                        const extLabel = hasFiles ? (fileList[0].ext ? fileList[0].ext.toUpperCase() : 'FILE') : 'PDF';
+                    %>
+                        <tr class="surat-row">
+                            <td class="text-center fw-semibold text-muted col-no" style="padding: 0.45rem 0.6rem;"><%= idx + 1 %></td>
+                            <td class="text-center fw-bold text-dark font-monospace col-nourut" style="padding: 0.45rem 0.6rem;"><%= s.no_urut || '-' %></td>
+                            <td class="font-monospace fw-bold text-primary col-nomor" style="padding: 0.45rem 0.6rem;"><%= s.nomor_surat %></td>
+                            <td class="fw-semibold text-dark col-pengirim" style="padding: 0.45rem 0.6rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis;"><%= s.pengirim %></td>
+                            <td class="text-secondary col-perihal" style="padding: 0.45rem 0.6rem; max-width: 280px; overflow: hidden; text-overflow: ellipsis;"><%= s.perihal %></td>
+                            <td class="text-center text-secondary small" style="padding: 0.45rem 0.6rem;"><%= s.tanggal_surat || '-' %></td>
+                            <td class="text-center text-secondary small col-tgl" style="padding: 0.45rem 0.6rem;"><%= s.tanggal_masuk %></td>
+                            <td class="text-center" style="padding: 0.45rem 0.6rem;">
+                                <% if (hasFiles) { %>
+                                    <span class="badge bg-light text-primary border px-2 py-1" style="font-size: 0.75rem;"><i class="bi bi-paperclip me-1"></i><%= fileList.length %> <%= extLabel %></span>
+                                <% } else { %>
+                                    <span class="text-muted small">-</span>
+                                <% } %>
+                            </td>
+                            <td class="text-center" style="padding: 0.45rem 0.6rem; white-space: nowrap;">
+                                <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                    <% if (hasFiles) { %>
+                                        <a href="/arsip/masuk/download/<%= s.id %>" class="btn btn-sm btn-outline-success py-0 px-1 border-0" title="Download Lampiran">
+                                            <i class="bi bi-download fs-6"></i>
+                                        </a>
+                                    <% } %>
+                                    <button class="btn btn-sm btn-outline-secondary py-0 px-1 border-0" onclick='openEditModalSuratMasuk(<%- JSON.stringify(s) %>)' title="Edit / Update">
+                                        <i class="bi bi-pencil fs-6"></i>
+                                    </button>
+                                    <form action="/arsip/masuk/delete/<%= s.id %>" method="POST" class="d-inline m-0 p-0" onsubmit="return confirm('Hapus arsip surat <%= s.nomor_surat %>?')">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" title="Hapus">
+                                            <i class="bi bi-trash fs-6"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }) %>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH SURAT MASUK -->
+<div class="modal fade" id="modalTambahSuratMasuk" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formTambahSuratMasuk" action="/arsip/masuk/add" method="POST" enctype="multipart/form-data">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-envelope-plus me-1"></i> Tambah Catatan Surat Masuk</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Urut Surat Masuk</label>
+                        <input type="text" name="no_urut" class="form-control form-control-sm" placeholder="Contoh: 001 atau 12">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Surat <span class="text-danger">*</span></label>
+                        <input type="text" name="nomor_surat" id="inputNomorSuratMasuk" class="form-control form-control-sm" placeholder="Contoh: 100.3.4/458/SETDA/2026" required oninput="resetStatusCekNomorMasuk()">
+                        
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <button type="button" id="btnCekNomorMasuk" class="btn btn-xs btn-outline-primary py-1 px-2 fw-semibold shadow-sm" style="font-size: 0.78rem;" onclick="cekManualNomorSuratMasuk()">
+                                <i class="bi bi-search me-1"></i> Cek Nomor Surat
+                            </button>
+                            <span id="statusHasilCekMasuk" class="small fw-bold"></span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pengirim / Instansi Asal <span class="text-danger">*</span></label>
+                        <input type="text" name="pengirim" class="form-control form-control-sm" placeholder="Contoh: BPS Provinsi Kepulauan Bangka Belitung" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Perihal</label>
+                        <textarea name="perihal" class="form-control form-control-sm" rows="2" placeholder="Masukkan ringkasan isi / perihal surat masuk"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tanggal Surat</label>
+                        <input type="date" name="tanggal_surat" id="inputTanggalSurat" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tanggal Masuk <span class="text-danger">*</span></label>
+                        <input type="date" name="tanggal_masuk" id="inputTanggalMasuk" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Upload Lampiran / Berkas Scan</label>
+                        <input type="file" id="tambahLampiranFiles" name="lampiran_files" class="form-control form-control-sm" multiple accept=".pdf, .docx, .doc, .xlsx, .png, .jpg, .jpeg">
+                        <div class="form-text small" id="infoKompresMasuk">File PDF / Gambar scan otomatis dikompres di bawah 1 MB sebelum diupload.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btnSubmitTambah" class="btn btn-primary btn-sm fw-bold px-4">Simpan Surat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- MODAL EDIT / UPDATE SURAT MASUK -->
+<div class="modal fade" id="modalEditSuratMasuk" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formEditSuratMasuk" method="POST" enctype="multipart/form-data">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-pencil-square me-1"></i> Update Data Surat Masuk</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Urut Surat Masuk</label>
+                        <input type="text" name="no_urut" id="editNoUrut" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Surat <span class="text-danger">*</span></label>
+                        <input type="text" name="nomor_surat" id="editNomorSurat" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pengirim / Instansi Asal <span class="text-danger">*</span></label>
+                        <input type="text" name="pengirim" id="editPengirim" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Perihal</label>
+                        <textarea name="perihal" id="editPerihal" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tanggal Surat</label>
+                        <input type="date" name="tanggal_surat" id="editTanggalSurat" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tanggal Masuk <span class="text-danger">*</span></label>
+                        <input type="date" name="tanggal_masuk" id="editTanggalMasuk" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Tambah/Ganti Lampiran Berkas (Opsional)</label>
+                        <input type="file" id="editLampiranFiles" name="lampiran_files" class="form-control form-control-sm" multiple accept=".pdf, .docx, .doc, .xlsx, .png, .jpg, .jpeg">
+                        <div class="form-text small">Biarkan kosong jika tidak ingin menambah/mengubah lampiran.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btnSubmitEdit" class="btn btn-primary btn-sm fw-bold px-4">Update Surat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Popup Notifikasi -->
+<div class="modal fade" id="modalAlertMessage" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 360px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-info-circle-fill text-primary me-2"></i>Pemberitahuan</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <p class="mb-0 fw-semibold text-secondary"><%= alert || '' %></p>
+            </div>
+            <div class="modal-footer border-0 py-2 justify-content-center">
+                <button type="button" class="btn btn-primary btn-sm px-4 fw-bold" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const existingSuratMasuk = <%- JSON.stringify(suratMasuk.map(s => (s.nomor_surat || '').toLowerCase().trim())) %>;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('inputTanggalMasuk');
+    const dateSuratInput = document.getElementById('inputTanggalSurat');
+    if (dateInput) dateInput.value = today;
+    if (dateSuratInput) dateSuratInput.value = today;
+
+    const alertMsg = "<%= alert || '' %>";
+    if (alertMsg && alertMsg.trim() !== '') {
+        const modalAlert = new bootstrap.Modal(document.getElementById('modalAlertMessage'));
+        modalAlert.show();
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    attachUniversalCompressor('formTambahSuratMasuk', 'tambahLampiranFiles', 'btnSubmitTambah');
+    attachUniversalCompressor('formEditSuratMasuk', 'editLampiranFiles', 'btnSubmitEdit');
+});
+
+function resetStatusCekNomorMasuk() {
+    const inputEl = document.getElementById('inputNomorSuratMasuk');
+    const statusEl = document.getElementById('statusHasilCekMasuk');
+    const submitBtn = document.getElementById('btnSubmitTambah');
+
+    inputEl.classList.remove('is-invalid', 'is-valid');
+    statusEl.textContent = '';
+    statusEl.className = 'small fw-bold';
+    submitBtn.disabled = false;
+}
+
+async function cekManualNomorSuratMasuk() {
+    const inputEl = document.getElementById('inputNomorSuratMasuk');
+    const statusEl = document.getElementById('statusHasilCekMasuk');
+    const submitBtn = document.getElementById('btnSubmitTambah');
+    const btnCek = document.getElementById('btnCekNomorMasuk');
+    const val = (inputEl.value || '').trim();
+
+    if (!val) {
+        statusEl.className = 'small fw-bold text-danger';
+        statusEl.innerHTML = '<i class="bi bi-x-circle me-1"></i> Ketik nomor surat dulu!';
+        inputEl.classList.add('is-invalid');
+        return;
+    }
+
+    btnCek.disabled = true;
+    btnCek.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengecek...';
+
+    try {
+        const res = await fetch(`/api/cek-nomor-surat-masuk?nomor=${encodeURIComponent(val)}`);
+        const data = await res.json();
+
+        if (data.exists) {
+            statusEl.className = 'small fw-bold text-danger';
+            if (data.source === 'surat_keluar') {
+                statusEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Peringatan: Nomor ini sudah ada di Data Surat Keluar!';
+            } else {
+                statusEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Surat telah diinput / sudah terdaftar di Surat Masuk!';
+            }
+            inputEl.classList.add('is-invalid');
+            inputEl.classList.remove('is-valid');
+            submitBtn.disabled = true;
+        } else {
+            statusEl.className = 'small fw-bold text-success';
+            statusEl.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Nomor surat tersedia / belum terdaftar';
+            inputEl.classList.remove('is-invalid');
+            inputEl.classList.add('is-valid');
+            submitBtn.disabled = false;
+        }
+    } catch(e) {
+        statusEl.className = 'small fw-bold text-secondary';
+        statusEl.textContent = 'Gagal memeriksa koneksi';
+    } finally {
+        btnCek.disabled = false;
+        btnCek.innerHTML = '<i class="bi bi-search me-1"></i> Cek Nomor Surat';
+    }
+}
+
+function filterArsipMasukTable() {
+    const bulanVal = document.getElementById('filterBulanMasuk').value;
+    const tahunVal = document.getElementById('filterTahunMasuk').value;
+    const query = document.getElementById('searchArsipMasukInput') ? document.getElementById('searchArsipMasukInput').value.toLowerCase() : '';
+    
+    const rows = document.querySelectorAll('table tbody tr');
+
+    rows.forEach(row => {
+        if (row.id === 'emptyRow' || row.cells.length < 5) return;
+
+        let tglMasukText = '';
+        for (let i = 0; i < row.cells.length; i++) {
+            const cellText = row.cells[i].textContent.trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(cellText)) {
+                tglMasukText = cellText;
+            }
+        }
+
+        const rowText = row.textContent.toLowerCase();
+
+        let matchBulan = true;
+        let matchTahun = true;
+        let matchQuery = rowText.includes(query);
+
+        if (tglMasukText && tglMasukText !== '-') {
+            const parts = tglMasukText.split('-');
+            if (parts.length >= 2) {
+                const rowTahun = parts[0];
+                const rowBulan = parts[1];
+
+                if (tahunVal && rowTahun !== tahunVal) matchTahun = false;
+                if (bulanVal && rowBulan !== bulanVal) matchBulan = false;
+            }
+        } else if ((bulanVal || tahunVal) && (!tglMasukText || tglMasukText === '-')) {
+            if (tahunVal) matchTahun = false;
+            if (bulanVal) matchBulan = false;
+        }
+
+        if (matchBulan && matchTahun && matchQuery) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function compressImageFile(file, maxWidth = 1400, maxHeight = 1400, quality = 0.7) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width;
+                let h = img.height;
+                if (w > h) {
+                    if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+                } else {
+                    if (h > maxHeight) { w = Math.round((h * maxHeight) / h); h = maxHeight; }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(file);
+                    resolve(new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: 'image/jpeg' }));
+                }, 'image/jpeg', quality);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+async function compressPDFFile(file) {
+    try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const newPdf = await PDFLib.PDFDocument.create();
+
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.2 });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext('2d');
+
+            await page.render({ canvasContext: ctx, viewport }).promise;
+
+            const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            const jpegBytes = await fetch(jpegDataUrl).then(res => res.arrayBuffer());
+
+            const embeddedImage = await newPdf.embedJpg(jpegBytes);
+            const newPage = newPdf.addPage([viewport.width, viewport.height]);
+            newPage.drawImage(embeddedImage, {
+                x: 0,
+                y: 0,
+                width: viewport.width,
+                height: viewport.height
+            });
+        }
+
+        const compressedPdfBytes = await newPdf.save({ useObjectStreams: true });
+        return new File([compressedPdfBytes], file.name, { type: 'application/pdf' });
+    } catch(err) {
+        console.warn('Kompresi PDF dilewati:', err);
+        return file;
+    }
+}
+
+function attachUniversalCompressor(formId, inputId, btnId) {
+    const form = document.getElementById(formId);
+    const fileInput = document.getElementById(inputId);
+    const submitBtn = document.getElementById(btnId);
+    if (!form || !fileInput) return;
+
+    form.addEventListener('submit', async (e) => {
+        if (!fileInput.files || fileInput.files.length === 0) return;
+
+        e.preventDefault();
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengompres Berkas...';
+
+        const dataTransfer = new DataTransfer();
+        for (let i = 0; i < fileInput.files.length; i++) {
+            const f = fileInput.files[i];
+            if (f.type.match(/image.*/)) {
+                const compImg = await compressImageFile(f);
+                dataTransfer.items.add(compImg);
+            } else if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+                const compPdf = await compressPDFFile(f);
+                dataTransfer.items.add(compPdf);
+            } else {
+                dataTransfer.items.add(f);
+            }
+        }
+
+        fileInput.files = dataTransfer.files;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunggah...';
+        form.submit();
+    });
+}
+
+function filterTableSuratMasuk() {
+    const query = document.getElementById('searchSuratInput').value.toLowerCase();
+    const rows = document.querySelectorAll('.surat-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const rowText = row.textContent.toLowerCase();
+        if (rowText.includes(query)) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    document.getElementById('countFiltered').textContent = visibleCount;
+}
+
+function openEditModalSuratMasuk(s) {
+    document.getElementById('formEditSuratMasuk').action = `/arsip/masuk/edit/${s.id}`;
+    document.getElementById('editNoUrut').value = s.no_urut || '';
+    document.getElementById('editNomorSurat').value = s.nomor_surat;
+    document.getElementById('editPengirim').value = s.pengirim;
+    document.getElementById('editPerihal').value = s.perihal || '';
+    document.getElementById('editTanggalSurat').value = s.tanggal_surat || '';
+    document.getElementById('editTanggalMasuk').value = s.tanggal_masuk;
+    new bootstrap.Modal(document.getElementById('modalEditSuratMasuk')).show();
+}
+
+function sortTableSurat(colIndex, order) {
+    const tbody = document.getElementById('tbodySuratMasuk');
+    const rows = Array.from(tbody.querySelectorAll('.surat-row'));
+
+    rows.sort((a, b) => {
+        const valA = a.children[colIndex].textContent.trim().toLowerCase();
+        const valB = b.children[colIndex].textContent.trim().toLowerCase();
+        return (order === 'asc') ? valA.localeCompare(valB, undefined, { numeric: true }) : valB.localeCompare(valA, undefined, { numeric: true });
+    });
+
+    rows.forEach((row, idx) => {
+        row.querySelector('.col-no').textContent = idx + 1;
+        tbody.appendChild(row);
+    });
+}
+</script>
+
+<%- include('footer') %>

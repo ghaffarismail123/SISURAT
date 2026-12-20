@@ -1,0 +1,587 @@
+<%- include('header') %>
+
+<!-- Library Kompresi PDF & Gambar -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+</script>
+
+<style>
+#tableArsipKeluar th {
+    padding: 7px 8px !important;
+    font-size: 0.84rem;
+    user-select: none;
+}
+#tableArsipKeluar td {
+    padding: 5px 8px !important;
+    font-size: 0.83rem;
+    line-height: 1.25;
+}
+.sort-icon {
+    font-size: 0.75rem;
+    opacity: 0.45;
+    margin-left: 3px;
+}
+.sort-icon.active {
+    opacity: 1;
+    color: #0d6efd;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">Arsip Surat Keluar</h4>
+            <small class="text-muted">Total terbit: <strong><%= suratKeluar.length %></strong> surat (<span id="countFiltered"><%= suratKeluar.length %></span> tampil)</small>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-primary btn-sm shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalTambahSuratKeluar">
+                <i class="bi bi-plus-square me-1"></i> Tambah Surat Keluar
+            </button>
+            <button class="btn btn-outline-success btn-sm shadow-sm fw-semibold" onclick="exportArsipKeluarExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-slate-200"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-slate-200" id="searchKeyword" placeholder="Cari di semua kolom (Nomor, Perihal, Penerima)..." onkeyup="filterArsipKeluar()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm border-slate-200" id="filterJenis" onchange="filterArsipKeluar()">
+                        <option value="">Semua Jenis Surat</option>
+                        <% Object.keys(jenisMap).forEach(key => { %>
+                            <option value="<%= key %>"><%= jenisMap[key] %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm border-slate-200" id="filterBulan" onchange="filterArsipKeluar()">
+                        <option value="">Semua Bulan</option>
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <!-- Dropdown Tahun dengan default "Semua Tahun" agar data 2025 dan sebelumnya langsung tampil -->
+                    <select class="form-select form-select-sm border-slate-200" id="filterTahun" onchange="filterArsipKeluar()">
+                        <option value="" selected>Semua Tahun</option>
+                        <option value="2026">2026</option>
+                        <option value="2025">2025</option>
+                        <option value="2024">2024</option>
+                        <option value="2023">2023</option>
+                    </select>
+                </div>
+                <div class="col-md-1 text-end">
+                    <button class="btn btn-light btn-sm border w-100 fw-semibold" onclick="resetArsipFilter()">Reset</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Data Surat Keluar -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 650px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0" id="tableArsipKeluar">
+                    <thead class="table-light sticky-top">
+                        <tr>
+                            <th style="width: 45px;" class="text-center sortable" onclick="sortTableKeluar(0, 'number')">
+                                No <i class="bi bi-arrow-down-up sort-icon" id="sortIcon0"></i>
+                            </th>
+                            <th style="width: 230px;" class="sortable" onclick="sortTableKeluar(1, 'string')">
+                                Nomor Surat <i class="bi bi-arrow-down-up sort-icon" id="sortIcon1"></i>
+                            </th>
+                            <th style="width: 140px;" class="text-center sortable" onclick="sortTableKeluar(2, 'string')">
+                                Jenis Surat <i class="bi bi-arrow-down-up sort-icon" id="sortIcon2"></i>
+                            </th>
+                            <th class="sortable" onclick="sortTableKeluar(3, 'string')">
+                                Tujuan / Keterangan <i class="bi bi-arrow-down-up sort-icon" id="sortIcon3"></i>
+                            </th>
+                            <th style="width: 110px;" class="text-center sortable" onclick="sortTableKeluar(4, 'date')">
+                                Tanggal Surat <i class="bi bi-arrow-down-up sort-icon" id="sortIcon4"></i>
+                            </th>
+                            <th style="width: 90px;" class="text-center">Berkas</th>
+                            <th style="width: 90px;" class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyArsipKeluar">
+                        <% if (suratKeluar.length === 0) { %>
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">Belum ada arsip surat keluar.</td>
+                            </tr>
+                        <% } else { %>
+                            <% suratKeluar.forEach((s, idx) => { 
+                                let fileList = [];
+                                try { if (s.files_json) fileList = JSON.parse(s.files_json); } catch(e) { fileList = []; }
+                                const hasFiles = fileList.length > 0;
+                                const extLabel = hasFiles ? (fileList[0].ext ? fileList[0].ext.toUpperCase() : 'FILE') : 'PDF';
+                            %>
+                                <tr class="row-keluar" data-jenis="<%= s.jenis_surat %>">
+                                    <td class="text-center text-muted fw-semibold"><%= idx + 1 %></td>
+                                    <td>
+                                        <div class="font-monospace fw-bold text-primary"><%= s.nomor_surat %></div>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-light text-dark border px-2 py-1"><%= jenisMap[s.jenis_surat] || s.jenis_surat %></span>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark fw-semibold"><%= s.tujuan || '-' %></div>
+                                        <small class="text-muted"><i class="bi bi-person me-1"></i><%= s.penerima || '-' %></small>
+                                    </td>
+                                    <td class="text-center font-monospace text-muted"><%= s.tanggal_surat %></td>
+                                    <td class="text-center">
+                                        <% if (hasFiles) { %>
+                                            <span class="badge bg-light text-primary border px-2 py-1" style="font-size: 0.75rem;">
+                                                <i class="bi bi-paperclip me-1"></i><%= fileList.length %> <%= extLabel %>
+                                            </span>
+                                        <% } else { %>
+                                            <span class="text-muted small">-</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="text-center" style="white-space: nowrap;">
+                                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                            <% if (hasFiles) { %>
+                                                <a href="/arsip/keluar/download/<%= s.jenis_surat %>/<%= s.id %>" class="btn btn-sm btn-outline-success py-0 px-1 border-0" title="Download Lampiran Berkas">
+                                                    <i class="bi bi-download fs-6"></i>
+                                                </a>
+                                            <% } %>
+                                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1 border-0" onclick='openUploadModalKeluar(<%- JSON.stringify(s) %>)' title="Upload / Tambah Lampiran File">
+                                                <i class="bi bi-upload fs-6"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH CATATAN SURAT KELUAR -->
+<div class="modal fade" id="modalTambahSuratKeluar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formTambahSuratKeluar" action="/arsip/keluar/add" method="POST" enctype="multipart/form-data">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-envelope-plus me-1"></i> Tambah Catatan Surat Keluar</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Surat <span class="text-danger">*</span></label>
+                        <input type="text" name="nomor_surat" id="inputNomorSuratKeluar" class="form-control form-control-sm" placeholder="Contoh: 082401/SOP/19043/2026" required oninput="resetStatusCekNomor()">
+                        
+                        <!-- Tombol Cek di bawah isian nomor surat -->
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <button type="button" id="btnCekNomor" class="btn btn-xs btn-outline-primary py-1 px-2 fw-semibold shadow-sm" style="font-size: 0.78rem;" onclick="cekManualNomorSurat()">
+                                <i class="bi bi-search me-1"></i> Cek Nomor Surat
+                            </button>
+                            <span id="statusHasilCek" class="small fw-bold"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Jenis / Kategori Surat <span class="text-danger">*</span></label>
+                        <select name="jenis_surat" class="form-select form-select-sm" required>
+                            <% Object.keys(jenisMap).forEach(key => { %>
+                                <option value="<%= key %>"><%= jenisMap[key] %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Perihal / Tujuan / Keterangan <span class="text-danger">*</span></label>
+                        <textarea name="tujuan" class="form-control form-control-sm" rows="2" placeholder="Masukkan ringkasan isi / perihal surat keluar" required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tanggal Surat <span class="text-danger">*</span></label>
+                        <input type="date" name="tanggal_surat" id="inputTanggalKeluar" class="form-control form-control-sm" required>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Upload Lampiran / Berkas Scan</label>
+                        <input type="file" id="inputTambahKeluarFiles" name="lampiran_files" class="form-control form-control-sm" multiple accept=".pdf, .docx, .doc, .xlsx, .png, .jpg, .jpeg">
+                        <div class="form-text small">File PDF / Gambar scan otomatis dikompres di bawah 1 MB sebelum diupload.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btnSubmitTambahKeluar" class="btn btn-primary btn-sm fw-bold px-4">Simpan Surat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL UPLOAD / UPDATE LAMPIRAN SURAT KELUAR -->
+<div class="modal fade" id="modalUploadLampiranKeluar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formUploadLampiranKeluar" action="/arsip/keluar/upload-lampiran" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="id" id="uploadKeluarId">
+                <input type="hidden" name="jenis_surat" id="uploadKeluarJenis">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-paperclip me-1"></i> Upload Lampiran Surat Keluar</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Nomor Surat:</label>
+                        <div class="fw-bold font-monospace text-primary" id="uploadKeluarNomor"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small text-muted mb-0">Perihal / Penerima:</label>
+                        <div class="small text-dark fw-semibold" id="uploadKeluarPerihal"></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Pilih Berkas Scan / Lampiran <span class="text-danger">*</span></label>
+                        <input type="file" id="inputLampiranKeluarFiles" name="lampiran_files" class="form-control form-control-sm" multiple accept=".pdf, .docx, .doc, .xlsx, .png, .jpg, .jpeg" required>
+                        <div class="form-text small">File PDF / Gambar scan otomatis dikompres di bawah 1 MB sebelum diupload.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btnSubmitUploadKeluar" class="btn btn-primary btn-sm fw-bold px-4">Upload Berkas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Popup Notifikasi -->
+<div class="modal fade" id="modalAlertMessage" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 360px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-info-circle-fill text-primary me-2"></i>Pemberitahuan</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <p class="mb-0 fw-semibold text-secondary"><%= alert || '' %></p>
+            </div>
+            <div class="modal-footer border-0 py-2 justify-content-center">
+                <button type="button" class="btn btn-primary btn-sm px-4 fw-bold" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+let sortDirections = {};
+const existingSuratKeluar = <%- JSON.stringify(suratKeluar.map(s => (s.nomor_surat || '').toLowerCase().trim())) %>;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('inputTanggalKeluar');
+    if (dateInput) dateInput.value = today;
+
+    const alertMsg = "<%= alert || '' %>";
+    if (alertMsg && alertMsg.trim() !== '') {
+        const modalAlert = new bootstrap.Modal(document.getElementById('modalAlertMessage'));
+        modalAlert.show();
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    // Panggil filter Arsip Keluar saat awal muat agar data langsung tampil
+    filterArsipKeluar();
+
+    attachUniversalCompressor('formTambahSuratKeluar', 'inputTambahKeluarFiles', 'btnSubmitTambahKeluar');
+    attachUniversalCompressor('formUploadLampiranKeluar', 'inputLampiranKeluarFiles', 'btnSubmitUploadKeluar');
+});
+
+// 1. Kompresi Gambar (JPG/PNG) < 1 MB
+function compressImageFile(file, maxWidth = 1400, maxHeight = 1400, quality = 0.7) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width;
+                let h = img.height;
+                if (w > h) {
+                    if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+                } else {
+                    if (h > maxHeight) { w = Math.round((h * maxHeight) / h); h = maxHeight; }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                canvas.toBlob((blob) => {
+                    if (!blob) return resolve(file);
+                    resolve(new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: 'image/jpeg' }));
+                }, 'image/jpeg', quality);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+// 2. Kompresi PDF Ukuran Besar < 1 MB
+async function compressPDFFile(file) {
+    try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const newPdf = await PDFLib.PDFDocument.create();
+
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.2 });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext('2d');
+
+            await page.render({ canvasContext: ctx, viewport }).promise;
+
+            const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            const jpegBytes = await fetch(jpegDataUrl).then(res => res.arrayBuffer());
+
+            const embeddedImage = await newPdf.embedJpg(jpegBytes);
+            const newPage = newPdf.addPage([viewport.width, viewport.height]);
+            newPage.drawImage(embeddedImage, {
+                x: 0,
+                y: 0,
+                width: viewport.width,
+                height: viewport.height
+            });
+        }
+
+        const compressedPdfBytes = await newPdf.save({ useObjectStreams: true });
+        return new File([compressedPdfBytes], file.name, { type: 'application/pdf' });
+    } catch(err) {
+        console.warn('Kompresi PDF dilewati:', err);
+        return file;
+    }
+}
+
+// Handler Universal Kompresi Sebelum Submit
+function attachUniversalCompressor(formId, inputId, btnId) {
+    const form = document.getElementById(formId);
+    const fileInput = document.getElementById(inputId);
+    const submitBtn = document.getElementById(btnId);
+    if (!form || !fileInput) return;
+
+    form.addEventListener('submit', async (e) => {
+        if (!fileInput.files || fileInput.files.length === 0) return;
+
+        e.preventDefault();
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengompres Berkas...';
+
+        const dataTransfer = new DataTransfer();
+        for (let i = 0; i < fileInput.files.length; i++) {
+            const f = fileInput.files[i];
+            if (f.type.match(/image.*/)) {
+                const compImg = await compressImageFile(f);
+                dataTransfer.items.add(compImg);
+            } else if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+                const compPdf = await compressPDFFile(f);
+                dataTransfer.items.add(compPdf);
+            } else {
+                dataTransfer.items.add(f);
+            }
+        }
+
+        fileInput.files = dataTransfer.files;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunggah...';
+        form.submit();
+    });
+}
+
+function resetStatusCekNomor() {
+    const inputEl = document.getElementById('inputNomorSuratKeluar');
+    const statusEl = document.getElementById('statusHasilCek');
+    const submitBtn = document.getElementById('btnSubmitTambahKeluar');
+
+    inputEl.classList.remove('is-invalid', 'is-valid');
+    statusEl.textContent = '';
+    statusEl.className = 'small fw-bold';
+    submitBtn.disabled = false;
+}
+
+async function cekManualNomorSurat() {
+    const inputEl = document.getElementById('inputNomorSuratKeluar');
+    const statusEl = document.getElementById('statusHasilCek');
+    const submitBtn = document.getElementById('btnSubmitTambahKeluar');
+    const btnCek = document.getElementById('btnCekNomor');
+    const val = (inputEl.value || '').trim();
+
+    if (!val) {
+        statusEl.className = 'small fw-bold text-danger';
+        statusEl.innerHTML = '<i class="bi bi-x-circle me-1"></i> Ketik nomor surat dulu!';
+        inputEl.classList.add('is-invalid');
+        return;
+    }
+
+    btnCek.disabled = true;
+    btnCek.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengecek...';
+
+    if (existingSuratKeluar.includes(val.toLowerCase())) {
+        statusEl.className = 'small fw-bold text-danger';
+        statusEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Surat telah diinput / sudah terdaftar!';
+        inputEl.classList.add('is-invalid');
+        inputEl.classList.remove('is-valid');
+        submitBtn.disabled = true;
+        btnCek.disabled = false;
+        btnCek.innerHTML = '<i class="bi bi-search me-1"></i> Cek Nomor Surat';
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/cek-nomor-surat?nomor=${encodeURIComponent(val)}`);
+        const data = await res.json();
+
+        if (data.exists) {
+            statusEl.className = 'small fw-bold text-danger';
+            statusEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Surat telah diinput / sudah terdaftar!';
+            inputEl.classList.add('is-invalid');
+            inputEl.classList.remove('is-valid');
+            submitBtn.disabled = true;
+        } else {
+            statusEl.className = 'small fw-bold text-success';
+            statusEl.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Nomor surat tersedia / belum terdaftar';
+            inputEl.classList.remove('is-invalid');
+            inputEl.classList.add('is-valid');
+            submitBtn.disabled = false;
+        }
+    } catch(e) {
+        statusEl.className = 'small fw-bold text-secondary';
+        statusEl.textContent = 'Gagal memeriksa koneksi';
+    } finally {
+        btnCek.disabled = false;
+        btnCek.innerHTML = '<i class="bi bi-search me-1"></i> Cek Nomor Surat';
+    }
+}
+
+function sortTableKeluar(colIndex, type) {
+    const tbody = document.getElementById('tbodyArsipKeluar');
+    const rows = Array.from(tbody.querySelectorAll('.row-keluar'));
+    if (rows.length === 0) return;
+
+    const isAsc = !sortDirections[colIndex];
+    sortDirections = {};
+    sortDirections[colIndex] = isAsc;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up sort-icon';
+    });
+
+    const activeIcon = document.getElementById(`sortIcon${colIndex}`);
+    if (activeIcon) {
+        activeIcon.className = `bi bi-arrow-${isAsc ? 'up' : 'down'} sort-icon active`;
+    }
+
+    rows.sort((rowA, rowB) => {
+        let valA = rowA.children[colIndex].textContent.trim();
+        let valB = rowB.children[colIndex].textContent.trim();
+
+        if (type === 'number') {
+            return isAsc ? (parseInt(valA) - parseInt(valB)) : (parseInt(valB) - parseInt(valA));
+        } else if (type === 'date') {
+            const dateA = new Date(valA).getTime() || 0;
+            const dateB = new Date(valB).getTime() || 0;
+            return isAsc ? (dateA - dateB) : (dateB - dateA);
+        } else {
+            return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+    });
+
+    tbody.innerHTML = '';
+    rows.forEach(r => tbody.appendChild(r));
+}
+
+function filterArsipKeluar() {
+    const kw = document.getElementById('searchKeyword').value.toLowerCase();
+    const jns = document.getElementById('filterJenis').value;
+    const bln = document.getElementById('filterBulan').value;
+    const thn = document.getElementById('filterTahun').value;
+    const rows = document.querySelectorAll('#tbodyArsipKeluar .row-keluar');
+    let visibleCount = 0;
+
+    rows.forEach(r => {
+        const noText = r.children[1] ? r.children[1].textContent.toLowerCase() : '';
+        const jnsText = r.getAttribute('data-jenis') || '';
+        const tujuanText = r.children[3] ? r.children[3].textContent.toLowerCase() : '';
+        const tglText = r.children[4] ? r.children[4].textContent.trim() : ''; // Format: YYYY-MM-DD atau tanggal surat
+
+        let matchKw = noText.includes(kw) || tujuanText.includes(kw);
+        let matchJns = (jns === '' || jnsText === jns);
+        let matchBln = true;
+        let matchThn = true;
+
+        if (bln && tglText) {
+            const parts = tglText.split('-');
+            if (parts.length >= 2) {
+                matchBln = (parts[1] === bln || parts[0] === bln);
+            }
+        }
+
+        if (thn && tglText) {
+            // Memeriksa apakah teks tanggal mengandung tahun yang dipilih (misal '2025' atau '2026')
+            matchThn = tglText.includes(thn);
+        }
+
+        if (matchKw && matchJns && matchBln && matchThn) {
+            r.style.display = '';
+            visibleCount++;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+
+    document.getElementById('countFiltered').textContent = visibleCount;
+}
+
+function resetArsipFilter() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('filterJenis').value = '';
+    document.getElementById('filterBulan').value = '';
+    document.getElementById('filterTahun').value = ''; // Reset dropdown tahun ke "Semua Tahun"
+    filterArsipKeluar();
+}
+
+function exportArsipKeluarExcel() {
+    const table = document.getElementById('tableArsipKeluar');
+    const workbook = XLSX.utils.table_to_book(table, { sheet: "Arsip_Surat_Keluar" });
+    XLSX.writeFile(workbook, `Arsip_Surat_Keluar_BPS_${Date.now()}.xlsx`);
+}
+
+function openUploadModalKeluar(s) {
+    document.getElementById('uploadKeluarId').value = s.id;
+    document.getElementById('uploadKeluarJenis').value = s.jenis_surat;
+    document.getElementById('uploadKeluarNomor').textContent = s.nomor_surat;
+    document.getElementById('uploadKeluarPerihal').textContent = `${s.tujuan || '-'} (${s.penerima || '-'})`;
+    new bootstrap.Modal(document.getElementById('modalUploadLampiranKeluar')).show();
+}
+</script>
+
+<%- include('footer') %>

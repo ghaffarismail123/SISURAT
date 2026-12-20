@@ -1,0 +1,684 @@
+<%- include('header.ejs') %>
+
+<style>
+.table-scroll-container {
+    max-height: calc(100vh - 250px);
+    overflow-y: auto;
+    overflow-x: auto;
+}
+#tableSKCuti thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: #f8f9fa !important;
+    box-shadow: inset 0 -1px 0 #dee2e6;
+    padding: 7px 8px !important;
+    font-size: 0.84rem;
+    user-select: none;
+}
+#tableSKCuti th.sortable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+#tableSKCuti th.sortable:hover {
+    background-color: #e9ecef !important;
+}
+#tableSKCuti td {
+    padding: 5px 8px !important;
+    font-size: 0.83rem;
+    line-height: 1.25;
+}
+#tableSKCuti .btn-group .btn {
+    padding: 1px 6px;
+    font-size: 0.78rem;
+}
+.sort-icon {
+    font-size: 0.75rem;
+    opacity: 0.45;
+    margin-left: 3px;
+}
+.sort-icon.active {
+    opacity: 1;
+    color: #0d6efd;
+}
+</style>
+
+<div class="main-content p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">SK Cuti Besar</h4>
+            <span class="text-muted small">Kelola penomoran dan arsip Surat Keputusan Hak Cuti Besar Pegawai BPS Kabupaten Bangka Tengah.</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-success btn-sm fw-semibold shadow-sm" onclick="exportSKCutiExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalImportSKCuti">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTambahSKCuti" onclick="initTambahSKCuti()">
+                <i class="bi bi-plus-lg me-1"></i> Tambah +
+            </button>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-slate-200"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-slate-200" id="searchKeyword" placeholder="Cari Nomor SK Cuti, Nama Pegawai, Keterangan..." onkeyup="filterSKCutiTable()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm border-slate-200" id="filterBulan" onchange="filterSKCutiTable()">
+                        <option value="">Semua Bulan</option>
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="number" class="form-control form-control-sm border-slate-200" id="filterTahun" value="2026" placeholder="Tahun" onchange="filterSKCutiTable()">
+                </div>
+                <div class="col-md-2 text-end">
+                    <button type="button" class="btn btn-danger btn-sm border w-100 fw-semibold text-white shadow-sm" onclick="konfirmasiResetFilter()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-body p-0">
+            <div class="table-responsive table-scroll-container">
+                <table class="table table-hover align-middle mb-0" id="tableSKCuti">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 45px;" class="text-center sortable" onclick="sortTableSKCuti(0, 'number')" title="Urutkan No">
+                                No <i class="bi bi-arrow-down-up sort-icon" id="sortIcon0"></i>
+                            </th>
+                            <th style="width: 290px;" class="sortable" onclick="sortTableSKCuti(1, 'string')" title="Urutkan Nomor SK Cuti">
+                                Nomor Surat <i class="bi bi-arrow-down-up sort-icon" id="sortIcon1"></i>
+                            </th>
+                            <th class="sortable" onclick="sortTableSKCuti(2, 'string')" title="Urutkan Keterangan">
+                                Keterangan / Tentang SK Cuti <i class="bi bi-arrow-down-up sort-icon" id="sortIcon2"></i>
+                            </th>
+                            <th style="width: 140px;" class="text-center sortable" onclick="sortTableSKCuti(3, 'date')" title="Urutkan Tanggal Surat">
+                                Tanggal Surat <i class="bi bi-arrow-down-up sort-icon" id="sortIcon3"></i>
+                            </th>
+                            <th style="width: 80px;" class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodySKCuti">
+                        <% if (typeof suratList !== 'undefined' && suratList.length > 0) { %>
+                            <% suratList.forEach((item, index) => { %>
+                                <tr>
+                                    <td class="text-center text-muted fw-semibold no-col"><%= index + 1 %></td>
+                                    <td>
+                                        <div class="font-monospace fw-bold text-primary"><%= item.nomor_surat %></div>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark fw-semibold"><%= item.tujuan || item.keterangan || '-' %></div>
+                                    </td>
+                                    <td class="text-center font-monospace text-muted"><%= item.tanggal_surat %></td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-light border text-warning" title="Sunting SK Cuti" onclick='editSKCuti(<%- JSON.stringify(item) %>)'>
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-light border text-danger" title="Hapus SK Cuti" onclick="konfirmasiHapusSKCuti('<%= item.id %>', '<%= item.nomor_surat %>')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">Belum ada data Surat Keputusan (SK) Cuti Besar.</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalConfirmDeleteSKCuti" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitleSKCuti">Hapus SK Cuti?</p>
+                <p class="text-muted small mb-0">Data surat keputusan ini akan dihapus permanen dari sistem.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDeleteSKCuti">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalConfirmResetFilter" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-shield-lock me-2"></i>Reset Total SK Cuti</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3 px-3">
+                <p class="mb-2 text-dark small text-center">Masukkan sandi keamanan untuk <strong>mengosongkan seluruh data</strong> SK Cuti Besar:</p>
+                <div class="mb-2">
+                    <input type="password" id="resetPasswordInput" class="form-control form-control-sm text-center font-monospace fw-bold" placeholder="Masukkan Sandi" maxlength="10" onkeypress="handleResetEnter(event)">
+                    <div id="resetErrorMsg" class="text-danger small mt-1 text-center d-none" style="font-size: 0.75rem;">
+                        <i class="bi bi-exclamation-circle me-1"></i>Sandi salah!
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnProsesResetSKCuti" onclick="executeResetFilter()">Ya, Reset Semua</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalTambahSKCuti" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-plus-circle me-1"></i> Tambah SK Cuti Besar</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formTambahSKCuti" onsubmit="handleSimpanSKCuti(event)">
+                <input type="hidden" id="tambahHiddenUrut" value="1">
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tanggal Surat <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm border-slate-200" id="tambahTanggalSKCuti" required onchange="calculateSKCutiNumberAuto()">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Pilih Pegawai (Otomatis Isi Keterangan)</label>
+                            <select class="form-select form-select-sm border-slate-200" id="tambahPegawaiCutiSelect" onchange="autoFillNamaPegawaiCuti(this.value)">
+                                <option value="">-- Pilih Pegawai Organik --</option>
+                                <% if (typeof pegawaiList !== 'undefined') { %>
+                                    <% pegawaiList.forEach(p => { %>
+                                        <% if (p.status === 'Organik') { %>
+                                            <option value="<%= p.nama %>"><%= p.nama %></option>
+                                        <% } %>
+                                    <% }) %>
+                                <% } %>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nomor SK Cuti Otomatis</label>
+                        <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="tambahNomorSuratPreview" readonly>
+                        <small class="text-muted" style="font-size: 0.73rem;">Format: B-MMDDNN/19040/KPG/YYYY</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Keterangan / Tentang SK Cuti <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm border-slate-200" id="tambahKeteranganSKCuti" placeholder="Contoh: Cuti Besar Yuyun / Cuti Besar Hendra" required>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-1 pt-2 border-top">
+                        <span class="small fw-bold text-dark"><i class="bi bi-table me-1"></i> Input Banyak SK Cuti Sekaligus (Opsional)</span>
+                        <button type="button" class="btn btn-xs btn-outline-primary btn-sm py-0 px-2 fw-semibold" onclick="tambahBarisSKCutiBatch()">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Baris
+                        </button>
+                    </div>
+                    <div class="table-responsive border rounded mb-1" id="boxBatchSKCuti" style="display: none; max-height: 170px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.8rem;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 130px; padding: 4px 6px;">Tanggal</th>
+                                    <th style="width: 220px; padding: 4px 6px;">Nomor SK Cuti</th>
+                                    <th style="padding: 4px 6px;">Keterangan / Nama Pegawai</th>
+                                    <th style="width: 40px; padding: 4px 6px;" class="text-center">#</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyBatchSKCuti"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalImportSKCuti">
+                        <i class="bi bi-file-earmark-excel me-1"></i> Masukkan dari Excel
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold" id="btnSubmitSKCuti">Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditSKCuti" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-pencil-square me-1"></i> Sunting SK Cuti Besar</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formEditSKCuti" onsubmit="handleUpdateSKCuti(event)">
+                <input type="hidden" id="editSKCutiId">
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nomor SK Cuti</label>
+                        <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="editSKCutiNomor" readonly>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Tanggal Surat <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm border-slate-200" id="editSKCutiTanggal" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Keterangan / Tentang SK Cuti <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm border-slate-200" id="editSKCutiKeterangan" required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalImportSKCuti" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-file-earmark-excel me-1 text-success"></i> Import SK Cuti dari Excel</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/surat/sk_cuti/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (.xlsx / .xls):</span>
+                        <a href="/surat/sk_cuti/download-template" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm text-decoration-none" style="font-size: 0.76rem;">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </a>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls" required>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">Struktur kolom: <strong>Tanggal Surat, Nomor Surat, Keterangan / Tentang SK Cuti</strong></small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <a href="/surat/sk_cuti/download-template" class="btn btn-link btn-sm text-primary text-decoration-none p-0">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">Upload & Import</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const existingSKCutiData = <%- JSON.stringify(typeof suratList !== 'undefined' ? suratList : []) %>;
+let sortDirections = {};
+let targetDeleteSKCutiId = null;
+
+function autoFillNamaPegawaiCuti(nama) {
+    if (nama) {
+        document.getElementById('tambahKeteranganSKCuti').value = `Cuti Besar ${nama}`;
+    }
+}
+
+function sortTableSKCuti(colIndex, type) {
+    const tbody = document.getElementById('tbodySKCuti');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length === 0 || rows[0].children.length < 4) return;
+
+    const isAsc = !sortDirections[colIndex];
+    sortDirections = {};
+    sortDirections[colIndex] = isAsc;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up sort-icon';
+    });
+
+    const activeIcon = document.getElementById(`sortIcon${colIndex}`);
+    if (activeIcon) {
+        activeIcon.className = `bi bi-arrow-${isAsc ? 'up' : 'down'} sort-icon active`;
+    }
+
+    rows.sort((rowA, rowB) => {
+        let valA = rowA.children[colIndex].textContent.trim();
+        let valB = rowB.children[colIndex].textContent.trim();
+
+        if (type === 'number') {
+            return isAsc ? (parseInt(valA) - parseInt(valB)) : (parseInt(valB) - parseInt(valA));
+        } else if (type === 'date') {
+            const dateA = new Date(valA).getTime() || 0;
+            const dateB = new Date(valB).getTime() || 0;
+            return isAsc ? (dateA - dateB) : (dateB - dateA);
+        } else {
+            return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+    });
+
+    tbody.innerHTML = '';
+    let visibleIndex = 1;
+    rows.forEach(r => {
+        if (r.style.display !== 'none') {
+            const noCol = r.querySelector('.no-col');
+            if (noCol) noCol.textContent = visibleIndex++;
+        }
+        tbody.appendChild(r);
+    });
+}
+
+function calculateSKCutiNumberAuto() {
+    const tgl = document.getElementById('tambahTanggalSKCuti').value;
+    if (!tgl) return;
+
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+
+    let maxUrut = 0;
+    existingSKCutiData.forEach(item => {
+        if (item.tanggal_surat === tgl && item.nomor_surat) {
+            const regex = /^B-(\d{2})(\d{2})(\d{2})\//i;
+            const match = item.nomor_surat.match(regex);
+            if (match && match[3]) {
+                const num = parseInt(match[3], 10);
+                if (num > maxUrut) maxUrut = num;
+            }
+        }
+    });
+
+    const nextUrut = maxUrut + 1;
+    const nn = String(nextUrut).padStart(2, '0');
+
+    document.getElementById('tambahNomorSuratPreview').value = `B-${mm}${dd}${nn}/19040/KPG/${yyyy}`;
+    document.getElementById('tambahHiddenUrut').value = nextUrut;
+}
+
+function initTambahSKCuti() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('tambahTanggalSKCuti').value = today;
+    document.getElementById('tambahPegawaiCutiSelect').value = '';
+    document.getElementById('tambahKeteranganSKCuti').value = '';
+    calculateSKCutiNumberAuto();
+}
+
+function tambahBarisSKCutiBatch() {
+    const box = document.getElementById('boxBatchSKCuti');
+    const tbody = document.getElementById('tbodyBatchSKCuti');
+    box.style.display = 'block';
+
+    const tgl = document.getElementById('tambahTanggalSKCuti').value;
+    const baseUrut = parseInt(document.getElementById('tambahHiddenUrut').value || 1);
+    const urut = baseUrut + tbody.children.length + 1;
+    
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const nn = String(urut).padStart(2, '0');
+    const nomor = `B-${mm}${dd}${nn}/19040/KPG/${yyyy}`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input type="date" class="form-control form-control-sm p-1 border-0" value="${tgl}"></td>
+        <td><input type="text" class="form-control form-control-sm p-1 border-0 font-monospace fw-bold text-primary" value="${nomor}"></td>
+        <td><input type="text" class="form-control form-control-sm p-1 border-0" placeholder="Cuti Besar [Nama]..."></td>
+        <td class="text-center"><button type="button" class="btn btn-link text-danger p-0" onclick="this.closest('tr').remove()"><i class="bi bi-x-circle"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+}
+
+async function handleSimpanSKCuti(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmitSKCuti');
+    btn.disabled = true;
+
+    const items = [];
+    const tglUtama = document.getElementById('tambahTanggalSKCuti').value;
+    const noUtama = document.getElementById('tambahNomorSuratPreview').value;
+    const ketUtama = document.getElementById('tambahKeteranganSKCuti').value;
+
+    if (noUtama && tglUtama && ketUtama) {
+        items.push({
+            nomor_surat: noUtama,
+            tanggal_surat: tglUtama,
+            kategori: 'Organik',
+            tujuan: ketUtama,
+            anggaran_kode: '-',
+            penerima: 'Pegawai BPS Kab. Bangka Tengah',
+            wilayah_tugas: 'Kab. Bangka Tengah',
+            tanggal_kegiatan: tglUtama,
+            penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+        });
+    }
+
+    const batchRows = document.querySelectorAll('#tbodyBatchSKCuti tr');
+    batchRows.forEach(tr => {
+        const tgl = tr.children[0].querySelector('input').value;
+        const no = tr.children[1].querySelector('input').value;
+        const ket = tr.children[2].querySelector('input').value;
+        if (no && ket) {
+            items.push({
+                nomor_surat: no,
+                tanggal_surat: tgl || tglUtama,
+                kategori: 'Organik',
+                tujuan: ket,
+                anggaran_kode: '-',
+                penerima: 'Pegawai BPS Kab. Bangka Tengah',
+                wilayah_tugas: 'Kab. Bangka Tengah',
+                tanggal_kegiatan: tgl || tglUtama,
+                penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+            });
+        }
+    });
+
+    try {
+        const res = await fetch('/surat/sk_cuti/save-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+        const result = await res.json();
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Gagal menyimpan SK Cuti: ' + (result.message || 'Error'));
+            btn.disabled = false;
+        }
+    } catch(err) {
+        alert('Terjadi kesalahan koneksi server.');
+        btn.disabled = false;
+    }
+}
+
+function editSKCuti(data) {
+    document.getElementById('editSKCutiId').value = data.id;
+    document.getElementById('editSKCutiNomor').value = data.nomor_surat;
+    document.getElementById('editSKCutiTanggal').value = data.tanggal_surat;
+    document.getElementById('editSKCutiKeterangan').value = data.tujuan || data.keterangan || '';
+    new bootstrap.Modal(document.getElementById('modalEditSKCuti')).show();
+}
+
+function handleUpdateSKCuti(e) {
+    e.preventDefault();
+    const id = document.getElementById('editSKCutiId').value;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/sk_cuti/edit/${id}`;
+
+    const fields = {
+        nomor_surat: document.getElementById('editSKCutiNomor').value,
+        tanggal_surat: document.getElementById('editSKCutiTanggal').value,
+        kategori: 'Organik',
+        penerima: 'Pegawai BPS Kab. Bangka Tengah',
+        tujuan: document.getElementById('editSKCutiKeterangan').value,
+        wilayah_tugas: 'Kab. Bangka Tengah',
+        anggaran_kode: '-',
+        tanggal_kegiatan: document.getElementById('editSKCutiTanggal').value,
+        penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function konfirmasiHapusSKCuti(id, nomor) {
+    targetDeleteSKCutiId = id;
+    document.getElementById('deletePromptTitleSKCuti').textContent = `Hapus SK Cuti nomor "${nomor}"?`;
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteSKCuti')).show();
+}
+
+document.getElementById('btnExecuteDeleteSKCuti').addEventListener('click', () => {
+    if (!targetDeleteSKCutiId) return;
+    const btn = document.getElementById('btnExecuteDeleteSKCuti');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/sk_cuti/delete/${targetDeleteSKCutiId}`;
+    document.body.appendChild(form);
+    form.submit();
+});
+
+function konfirmasiResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    if (input) {
+        input.value = '';
+        input.classList.remove('is-invalid');
+    }
+    if (err) err.classList.add('d-none');
+    
+    const modalEl = document.getElementById('modalConfirmResetFilter');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    setTimeout(() => { if (input) input.focus(); }, 300);
+}
+
+function handleResetEnter(e) {
+    if (e.key === 'Enter') {
+        executeResetFilter();
+    }
+}
+
+async function executeResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    const pass = input ? input.value.trim() : '';
+
+    if (pass !== '0000') {
+        if (input) input.classList.add('is-invalid');
+        if (err) {
+            err.textContent = 'Sandi keamanan salah!';
+            err.classList.remove('d-none');
+        }
+        if (input) input.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnProsesResetSKCuti');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mereset...';
+    }
+
+    try {
+        const res = await fetch('/surat/sk_cuti/reset-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pass })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            window.location.href = '/surat/sk_cuti?msg=Seluruh+data+SK+Cuti+berhasil+dikosongkan';
+        } else {
+            if (err) {
+                err.textContent = result.message || 'Gagal reset data';
+                err.classList.remove('d-none');
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Reset Semua';
+            }
+        }
+    } catch (e) {
+        window.location.reload();
+    }
+}
+
+function filterSKCutiTable() {
+    const kw = document.getElementById('searchKeyword').value.toLowerCase();
+    const bln = document.getElementById('filterBulan').value;
+    const thn = document.getElementById('filterTahun').value;
+    const rows = document.querySelectorAll('#tbodySKCuti tr');
+    let visibleCount = 0;
+
+    rows.forEach(r => {
+        if (r.children.length < 4) return;
+        const noText = r.children[1] ? r.children[1].textContent.toLowerCase() : '';
+        const descText = r.children[2] ? r.children[2].textContent.toLowerCase() : '';
+        const tglText = r.children[3] ? r.children[3].textContent.trim() : '';
+
+        let matchKw = noText.includes(kw) || descText.includes(kw);
+        let matchBln = true;
+        let matchThn = true;
+
+        if (tglText && bln) matchBln = (tglText.split('-')[1] === bln);
+        if (tglText && thn) matchThn = tglText.startsWith(thn);
+
+        if (matchKw && matchBln && matchThn) {
+            r.style.display = '';
+            visibleCount++;
+            const noCol = r.querySelector('.no-col');
+            if (noCol) noCol.textContent = visibleCount;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+}
+
+function exportSKCutiExcel() {
+    window.location.href = '/surat/sk_cuti/export-excel';
+}
+</script>
+
+<%- include('footer.ejs') %>

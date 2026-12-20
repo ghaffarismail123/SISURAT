@@ -1,0 +1,751 @@
+<%- include('header.ejs') %>
+
+<style>
+/* Kustomisasi Tabel SOP Rapat, Padat & Scrollable Sesuai Layar */
+.table-scroll-container {
+    max-height: calc(100vh - 250px);
+    overflow-y: auto;
+    overflow-x: auto;
+}
+#tableSOP thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: #f8f9fa !important;
+    box-shadow: inset 0 -1px 0 #dee2e6;
+    padding: 7px 8px !important;
+    font-size: 0.84rem;
+    user-select: none;
+}
+#tableSOP th.sortable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+#tableSOP th.sortable:hover {
+    background-color: #e9ecef !important;
+}
+#tableSOP td {
+    padding: 5px 8px !important;
+    font-size: 0.83rem;
+    line-height: 1.25;
+}
+#tableSOP .badge {
+    font-size: 0.72rem;
+    padding: 3px 6px;
+}
+#tableSOP .btn-group .btn {
+    padding: 1px 6px;
+    font-size: 0.78rem;
+}
+.sort-icon {
+    font-size: 0.75rem;
+    opacity: 0.45;
+    margin-left: 3px;
+}
+.sort-icon.active {
+    opacity: 1;
+    color: #0d6efd;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">SOP (Standar Operasional Prosedur)</h4>
+            <span class="text-muted small">Kelola penomoran dan arsip SOP seluruh Tim Kerja BPS Kabupaten Bangka Tengah.</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-success btn-sm fw-semibold shadow-sm" onclick="exportSOPExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalImportSOP">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTambahSOP" onclick="initTambahSOP()">
+                <i class="bi bi-plus-lg me-1"></i> Tambah +
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-slate-200"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-slate-200" id="searchKeyword" placeholder="Cari Nomor SOP, Judul / Tentang SOP..." onkeyup="filterSOPTable()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm border-slate-200" id="filterTim" onchange="filterSOPTable()">
+                        <option value="">Semua Tim Kerja</option>
+                        <option value="19040">Kepala (19040)</option>
+                        <option value="19041">Subbag Umum (19041)</option>
+                        <option value="19042">Statistik Sosial (19042)</option>
+                        <option value="19043">Statistik Produksi (19043)</option>
+                        <option value="19044">Statistik Distribusi (19044)</option>
+                        <option value="19045">Nerwilis (19045)</option>
+                        <option value="19046">IPDS (19046)</option>
+                        <option value="19047">PPK (19047)</option>
+                        <option value="19048">PBJ (19048)</option>
+                        <option value="19049">Humas & Protokol (19049)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm border-slate-200" id="filterBulan" onchange="filterSOPTable()">
+                        <option value="">Semua Bulan</option>
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="number" class="form-control form-control-sm border-slate-200" id="filterTahun" value="2026" placeholder="Tahun" onchange="filterSOPTable()">
+                </div>
+                <div class="col-md-1 text-end">
+                    <button type="button" class="btn btn-danger btn-sm border w-100 fw-semibold text-white shadow-sm" onclick="konfirmasiResetFilter()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Data SOP (Scrollable Seukuran Layar) -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-body p-0">
+            <div class="table-responsive table-scroll-container">
+                <table class="table table-hover align-middle mb-0" id="tableSOP">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 45px;" class="text-center sortable" onclick="sortTableSOP(0, 'number')" title="Urutkan No">
+                                No <i class="bi bi-arrow-down-up sort-icon" id="sortIcon0"></i>
+                            </th>
+                            <th style="width: 250px;" class="sortable" onclick="sortTableSOP(1, 'string')" title="Urutkan Nomor SOP">
+                                Nomor SOP <i class="bi bi-arrow-down-up sort-icon" id="sortIcon1"></i>
+                            </th>
+                            <th class="sortable" onclick="sortTableSOP(2, 'string')" title="Urutkan Judul SOP">
+                                Tentang / Judul SOP <i class="bi bi-arrow-down-up sort-icon" id="sortIcon2"></i>
+                            </th>
+                            <th style="width: 180px;" class="sortable" onclick="sortTableSOP(3, 'string')" title="Urutkan Tim Kerja">
+                                Tim Kerja <i class="bi bi-arrow-down-up sort-icon" id="sortIcon3"></i>
+                            </th>
+                            <th style="width: 130px;" class="text-center sortable" onclick="sortTableSOP(4, 'date')" title="Urutkan Tanggal">
+                                Tanggal <i class="bi bi-arrow-down-up sort-icon" id="sortIcon4"></i>
+                            </th>
+                            <th style="width: 80px;" class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodySOP">
+                        <% if (typeof suratList !== 'undefined' && suratList.length > 0) { %>
+                            <% suratList.forEach((item, index) => { %>
+                                <% 
+                                    // Deteksi otomatis nama tim berdasarkan kode 4 digit (misal 19044) di dalam nomor surat
+                                    let detectedTim = item.penerima;
+                                    const noSurat = item.nomor_surat || '';
+                                    if (noSurat.includes('19040')) detectedTim = 'Kepala';
+                                    else if (noSurat.includes('19041')) detectedTim = 'Subbag Umum';
+                                    else if (noSurat.includes('19042')) detectedTim = 'Statistik Sosial';
+                                    else if (noSurat.includes('19043')) detectedTim = 'Statistik Produksi';
+                                    else if (noSurat.includes('19044')) detectedTim = 'Statistik Distribusi';
+                                    else if (noSurat.includes('19045')) detectedTim = 'Nerwilis';
+                                    else if (noSurat.includes('19046')) detectedTim = 'IPDS';
+                                    else if (noSurat.includes('19047')) detectedTim = 'PPK';
+                                    else if (noSurat.includes('19048')) detectedTim = 'PBJ';
+                                    else if (noSurat.includes('19049')) detectedTim = 'Humas & Protokol';
+                                    if (!detectedTim || detectedTim === '-') detectedTim = 'Tim Kerja BPS';
+                                %>
+                                <tr>
+                                    <td class="text-center text-muted fw-semibold no-col"><%= index + 1 %></td>
+                                    <td>
+                                        <div class="font-monospace fw-bold text-primary"><%= item.nomor_surat %></div>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark fw-semibold"><%= item.tujuan || item.keterangan || '-' %></div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border"><%= detectedTim %></span>
+                                    </td>
+                                    <td class="text-center font-monospace text-muted"><%= item.tanggal_surat %></td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-light border text-warning" title="Sunting SOP" onclick='editSOP(<%- JSON.stringify(item) %>)'>
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-light border text-danger" title="Hapus SOP" onclick="konfirmasiHapusSOP('<%= item.id %>', '<%= item.nomor_surat %>')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">Belum ada Standar Operasional Prosedur (SOP) yang diterbitkan.</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS SOP -->
+<div class="modal fade" id="modalConfirmDeleteSOP" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitleSOP">Hapus SOP?</p>
+                <p class="text-muted small mb-0">Data SOP ini akan dihapus permanen dari sistem.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDeleteSOP">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI RESET TOTAL SOP DENGAN PASSWORD 0000 -->
+<div class="modal fade" id="modalConfirmResetFilter" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-shield-lock me-2"></i>Reset Total SOP</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3 px-3">
+                <p class="mb-2 text-dark small text-center">Masukkan sandi keamanan untuk <strong>mengosongkan seluruh data</strong> SOP:</p>
+                <div class="mb-2">
+                    <input type="password" id="resetPasswordInput" class="form-control form-control-sm text-center font-monospace fw-bold" placeholder="Masukkan Sandi" maxlength="10" onkeypress="handleResetEnter(event)">
+                    <div id="resetErrorMsg" class="text-danger small mt-1 text-center d-none" style="font-size: 0.75rem;">
+                        <i class="bi bi-exclamation-circle me-1"></i>Sandi salah!
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnProsesResetSOP" onclick="executeResetFilter()">Ya, Reset Semua</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah SOP -->
+<div class="modal fade" id="modalTambahSOP" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-plus-circle me-1"></i> Tambah SOP Baru</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formTambahSOP" onsubmit="handleSimpanSOP(event)">
+                <input type="hidden" id="tambahHiddenUrut" value="1">
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tanggal SOP <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm border-slate-200" id="tambahTanggalSOP" required onchange="calculateSOPNumberAuto()">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Tim Kerja / Kedeputian <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm border-slate-200" id="tambahKodeTim" required onchange="calculateSOPNumberAuto()">
+                                <option value="19043" data-name="Statistik Produksi">Statistik Produksi (19043)</option>
+                                <option value="19042" data-name="Statistik Sosial">Statistik Sosial (19042)</option>
+                                <option value="19044" data-name="Statistik Distribusi">Statistik Distribusi (19044)</option>
+                                <option value="19045" data-name="Nerwilis">Nerwilis (19045)</option>
+                                <option value="19046" data-name="IPDS">IPDS (19046)</option>
+                                <option value="19041" data-name="Subbag Umum">Subbag Umum (19041)</option>
+                                <option value="19040" data-name="Kepala">Kepala (19040)</option>
+                                <option value="19047" data-name="PPK">PPK (19047)</option>
+                                <option value="19048" data-name="PBJ">PBJ (19048)</option>
+                                <option value="19049" data-name="Humas & Protokol">Humas & Protokol (19049)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nomor SOP Otomatis</label>
+                        <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="tambahNomorSuratPreview" readonly>
+                        <small class="text-muted" style="font-size: 0.73rem;">Format: MMDDNN/SOP/1904X/YYYY</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1">Judul / Tentang SOP <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm border-slate-200" id="tambahKeteranganSOP" rows="2" placeholder="Contoh: SOP KSA / SOP Ubinan Pendataan / Survei Konstruksi Triwulan" required></textarea>
+                    </div>
+
+                    <!-- Input Tambahan Massal -->
+                    <div class="d-flex justify-content-between align-items-center mb-1 pt-2 border-top">
+                        <span class="small fw-bold text-dark"><i class="bi bi-table me-1"></i> Input Banyak SOP Sekaligus (Opsional)</span>
+                        <button type="button" class="btn btn-xs btn-outline-primary btn-sm py-0 px-2 fw-semibold" onclick="tambahBarisSOPBatch()">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Baris
+                        </button>
+                    </div>
+                    <div class="table-responsive border rounded mb-1" id="boxBatchSOP" style="display: none; max-height: 170px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.8rem;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 120px; padding: 4px 6px;">Tanggal</th>
+                                    <th style="width: 160px; padding: 4px 6px;">Nomor SOP</th>
+                                    <th style="padding: 4px 6px;">Judul / Tentang SOP</th>
+                                    <th style="width: 40px; padding: 4px 6px;" class="text-center">#</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyBatchSOP"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalImportSOP">
+                        <i class="bi bi-file-earmark-excel me-1"></i> Masukkan dari Excel
+                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold" id="btnSubmitSOP">Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Sunting SOP -->
+<div class="modal fade" id="modalEditSOP" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-pencil-square me-1"></i> Sunting SOP</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formEditSOP" onsubmit="handleUpdateSOP(event)">
+                <input type="hidden" id="editSOPId">
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nomor SOP</label>
+                        <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="editSOPNomor" readonly>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Tanggal SOP <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm border-slate-200" id="editSOPTanggal" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Tim Kerja</label>
+                        <input type="text" class="form-control form-control-sm border-slate-200" id="editSOPTim" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Judul / Tentang SOP <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm border-slate-200" id="editSOPKeterangan" rows="2" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL SOP -->
+<div class="modal fade" id="modalImportSOP" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-file-earmark-excel me-1 text-success"></i> Import SOP dari Excel</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/surat/sop/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (.xlsx / .xls):</span>
+                        <a href="/surat/sop/download-template" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm text-decoration-none" style="font-size: 0.76rem;">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </a>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls" required>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">Struktur kolom: <strong>Nomor SOP, Tanggal, Tentang / Judul SOP, Tim Kerja</strong></small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <a href="/surat/sop/download-template" class="btn btn-link btn-sm text-primary text-decoration-none p-0">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">Upload & Import</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const existingSOPData = <%- JSON.stringify(typeof suratList !== 'undefined' ? suratList : []) %>;
+let sortDirections = {};
+let targetDeleteSOPId = null;
+
+function sortTableSOP(colIndex, type) {
+    const tbody = document.getElementById('tbodySOP');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length === 0 || rows[0].children.length < 5) return;
+
+    const isAsc = !sortDirections[colIndex];
+    sortDirections = {};
+    sortDirections[colIndex] = isAsc;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up sort-icon';
+    });
+
+    const activeIcon = document.getElementById(`sortIcon${colIndex}`);
+    if (activeIcon) {
+        activeIcon.className = `bi bi-arrow-${isAsc ? 'up' : 'down'} sort-icon active`;
+    }
+
+    rows.sort((rowA, rowB) => {
+        let valA = rowA.children[colIndex].textContent.trim();
+        let valB = rowB.children[colIndex].textContent.trim();
+
+        if (type === 'number') {
+            return isAsc ? (parseInt(valA, 10) - parseInt(valB, 10)) : (parseInt(valB, 10) - parseInt(valA, 10));
+        } else if (type === 'date') {
+            const dateA = new Date(valA).getTime() || 0;
+            const dateB = new Date(valB).getTime() || 0;
+            return isAsc ? (dateA - dateB) : (dateB - dateA);
+        } else {
+            return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+    });
+
+    tbody.innerHTML = '';
+    let counter = 1;
+    rows.forEach(r => {
+        if (r.querySelector('.no-col') && r.style.display !== 'none') {
+            r.querySelector('.no-col').textContent = counter++;
+        }
+        tbody.appendChild(r);
+    });
+}
+
+function calculateSOPNumberAuto() {
+    const tgl = document.getElementById('tambahTanggalSOP').value;
+    const kodeTim = document.getElementById('tambahKodeTim').value;
+    if (!tgl || !kodeTim) return;
+
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+
+    let maxUrut = 0;
+    existingSOPData.forEach(item => {
+        if (item.tanggal_surat === tgl && item.nomor_surat) {
+            const regex = new RegExp(`^(\\d{2})(\\d{2})(\\d{2})\\/SOP\\/${kodeTim}\\/`);
+            const match = item.nomor_surat.match(regex);
+            if (match && match[3]) {
+                const num = parseInt(match[3], 10);
+                if (num > maxUrut) maxUrut = num;
+            }
+        }
+    });
+
+    const nextUrut = maxUrut + 1;
+    const nn = String(nextUrut).padStart(2, '0');
+
+    document.getElementById('tambahNomorSuratPreview').value = `${mm}${dd}${nn}/SOP/${kodeTim}/${yyyy}`;
+    document.getElementById('tambahHiddenUrut').value = nextUrut;
+}
+
+function initTambahSOP() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('tambahTanggalSOP').value = today;
+    document.getElementById('tambahKeteranganSOP').value = '';
+    document.getElementById('tbodyBatchSOP').innerHTML = '';
+    document.getElementById('boxBatchSOP').style.display = 'none';
+    calculateSOPNumberAuto();
+}
+
+function tambahBarisSOPBatch() {
+    const box = document.getElementById('boxBatchSOP');
+    const tbody = document.getElementById('tbodyBatchSOP');
+    box.style.display = 'block';
+
+    const tgl = document.getElementById('tambahTanggalSOP').value;
+    const kodeTim = document.getElementById('tambahKodeTim').value;
+    const baseUrut = parseInt(document.getElementById('tambahHiddenUrut').value || 1, 10);
+    const urut = baseUrut + tbody.children.length;
+    
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const nn = String(urut).padStart(2, '0');
+    const nomor = `${mm}${dd}${nn}/SOP/${kodeTim}/${yyyy}`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input type="date" class="form-control form-control-sm p-1 border-0" value="${tgl}"></td>
+        <td><input type="text" class="form-control form-control-sm p-1 border-0 font-monospace fw-bold text-primary" value="${nomor}"></td>
+        <td><input type="text" class="form-control form-control-sm p-1 border-0" placeholder="Judul / Tentang SOP..."></td>
+        <td class="text-center"><button type="button" class="btn btn-link text-danger p-0" onclick="this.closest('tr').remove()"><i class="bi bi-x-circle"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+}
+
+async function handleSimpanSOP(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmitSOP');
+    btn.disabled = true;
+
+    const selectEl = document.getElementById('tambahKodeTim');
+    const namaTim = selectEl.options[selectEl.selectedIndex].getAttribute('data-name');
+    const items = [];
+    
+    const tglUtama = document.getElementById('tambahTanggalSOP').value;
+    const noUtama = document.getElementById('tambahNomorSuratPreview').value;
+    const ketUtama = document.getElementById('tambahKeteranganSOP').value;
+
+    if (noUtama && tglUtama && ketUtama) {
+        items.push({
+            nomor_surat: noUtama,
+            tanggal_surat: tglUtama,
+            kategori: 'Organik',
+            tujuan: ketUtama,
+            anggaran_kode: '-',
+            penerima: namaTim,
+            wilayah_tugas: 'Kab. Bangka Tengah',
+            tanggal_kegiatan: tglUtama,
+            penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+        });
+    }
+
+    const batchRows = document.querySelectorAll('#tbodyBatchSOP tr');
+    batchRows.forEach(tr => {
+        const tgl = tr.children[0].querySelector('input').value;
+        const no = tr.children[1].querySelector('input').value;
+        const ket = tr.children[2].querySelector('input').value;
+        if (no && ket) {
+            items.push({
+                nomor_surat: no,
+                tanggal_surat: tgl || tglUtama,
+                kategori: 'Organik',
+                tujuan: ket,
+                anggaran_kode: '-',
+                penerima: namaTim,
+                wilayah_tugas: 'Kab. Bangka Tengah',
+                tanggal_kegiatan: tgl || tglUtama,
+                penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+            });
+        }
+    });
+
+    try {
+        const res = await fetch('/surat/sop/save-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+        const result = await res.json();
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Gagal menyimpan SOP: ' + (result.message || 'Error'));
+            btn.disabled = false;
+        }
+    } catch(err) {
+        alert('Terjadi kesalahan koneksi server.');
+        btn.disabled = false;
+    }
+}
+
+function editSOP(data) {
+    document.getElementById('editSOPId').value = data.id;
+    document.getElementById('editSOPNomor').value = data.nomor_surat;
+    document.getElementById('editSOPTanggal').value = data.tanggal_surat;
+    document.getElementById('editSOPTim').value = data.penerima || '';
+    document.getElementById('editSOPKeterangan').value = data.tujuan || data.keterangan || '';
+    new bootstrap.Modal(document.getElementById('modalEditSOP')).show();
+}
+
+function handleUpdateSOP(e) {
+    e.preventDefault();
+    const id = document.getElementById('editSOPId').value;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/sop/edit/${id}`;
+
+    const fields = {
+        nomor_surat: document.getElementById('editSOPNomor').value,
+        tanggal_surat: document.getElementById('editSOPTanggal').value,
+        kategori: 'Organik',
+        penerima: document.getElementById('editSOPTim').value,
+        tujuan: document.getElementById('editSOPKeterangan').value,
+        wilayah_tugas: 'Kab. Bangka Tengah',
+        anggaran_kode: '-',
+        tanggal_kegiatan: document.getElementById('editSOPTanggal').value,
+        penandatangan: 'Kepala BPS Kabupaten Bangka Tengah'
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function konfirmasiHapusSOP(id, nomor) {
+    targetDeleteSOPId = id;
+    document.getElementById('deletePromptTitleSOP').textContent = `Hapus SOP nomor "${nomor}"?`;
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteSOP')).show();
+}
+
+document.getElementById('btnExecuteDeleteSOP').addEventListener('click', () => {
+    if (!targetDeleteSOPId) return;
+    const btn = document.getElementById('btnExecuteDeleteSOP');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/sop/delete/${targetDeleteSOPId}`;
+    document.body.appendChild(form);
+    form.submit();
+});
+
+function konfirmasiResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    if (input) {
+        input.value = '';
+        input.classList.remove('is-invalid');
+    }
+    if (err) err.classList.add('d-none');
+    
+    const modalEl = document.getElementById('modalConfirmResetFilter');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    setTimeout(() => { if (input) input.focus(); }, 300);
+}
+
+function handleResetEnter(e) {
+    if (e.key === 'Enter') {
+        executeResetFilter();
+    }
+}
+
+async function executeResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    const pass = input ? input.value.trim() : '';
+
+    if (pass !== '0000') {
+        if (input) input.classList.add('is-invalid');
+        if (err) {
+            err.textContent = 'Sandi keamanan salah!';
+            err.classList.remove('d-none');
+        }
+        if (input) input.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnProsesResetSOP');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mereset...';
+    }
+
+    try {
+        const res = await fetch('/surat/sop/reset-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pass })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            window.location.href = '/surat/sop?msg=Seluruh+data+SOP+berhasil+dikosongkan';
+        } else {
+            if (err) {
+                err.textContent = result.message || 'Gagal reset data';
+                err.classList.remove('d-none');
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Reset Semua';
+            }
+        }
+    } catch (e) {
+        window.location.reload();
+    }
+}
+
+function filterSOPTable() {
+    const kw = (document.getElementById('searchKeyword').value || '').toLowerCase();
+    const tim = document.getElementById('filterTim').value || '';
+    const bln = document.getElementById('filterBulan').value || '';
+    const thn = document.getElementById('filterTahun').value || '';
+    const rows = document.querySelectorAll('#tbodySOP tr');
+    let counter = 1;
+
+    rows.forEach(r => {
+        if (r.children.length < 5) return;
+        const noText = r.children[1] ? r.children[1].textContent.toLowerCase() : '';
+        const descText = r.children[2] ? r.children[2].textContent.toLowerCase() : '';
+        const timText = r.children[3] ? r.children[3].textContent.toLowerCase() : '';
+        const tglText = r.children[4] ? r.children[4].textContent.trim() : '';
+
+        let matchKw = noText.includes(kw) || descText.includes(kw) || timText.includes(kw);
+        let matchTim = true;
+        let matchBln = true;
+        let matchThn = true;
+
+        if (tim) matchTim = noText.includes(`/sop/${tim}/`);
+        if (tglText && bln) matchBln = tglText.split('-')[1] === bln;
+        if (tglText && thn) matchThn = tglText.startsWith(thn);
+
+        if (matchKw && matchTim && matchBln && matchThn) {
+            r.style.display = '';
+            if (r.querySelector('.no-col')) r.querySelector('.no-col').textContent = counter++;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+}
+
+function resetSOPFilter() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('filterTim').value = '';
+    document.getElementById('filterBulan').value = '';
+    document.getElementById('filterTahun').value = '2026';
+    filterSOPTable();
+}
+
+function exportSOPExcel() {
+    window.location.href = '/surat/sop/export-excel';
+}
+</script>
+
+<%- include('footer.ejs') %>

@@ -1,0 +1,484 @@
+<%- include('header') %>
+
+<!-- Library html2canvas & jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<%
+    const safePegawaiList = (typeof pegawaiList !== 'undefined' && Array.isArray(pegawaiList)) ? pegawaiList : [];
+%>
+
+<style>
+.preview-viewport-sptmkd {
+    background: #4a4d50;
+    padding: 24px 12px;
+    border-radius: 8px;
+    height: 780px;
+    max-height: 780px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.preview-scale-wrapper-sptmkd {
+    transform: scale(0.72);
+    transform-origin: top center;
+    width: 215mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Format A4 Dokumen SPTMKD Persis Word */
+.sptmkd-page {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    padding: 3cm 2.5cm 2.5cm 2.5cm;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    margin: 0 auto 25px auto;
+    font-family: "Times New Roman", Times, serif;
+    color: #000000;
+    font-size: 12pt;
+    line-height: 1.5;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.sptmkd-title {
+    text-align: center;
+    font-weight: bold;
+    font-size: 14pt;
+    line-height: 1.35;
+    margin-bottom: 40px;
+    letter-spacing: 0.5px;
+}
+
+.table-sptmkd-identitas {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12pt;
+    line-height: 1.6;
+    margin: 12px 0 35px 0;
+}
+.table-sptmkd-identitas td {
+    vertical-align: top;
+    padding: 3px 0;
+}
+.td-sptmkd-label {
+    width: 175px;
+    white-space: nowrap;
+}
+.td-sptmkd-colon {
+    width: 25px;
+    text-align: center;
+}
+
+.sptmkd-paragraf {
+    text-align: justify;
+    margin-bottom: 20px;
+    line-height: 1.55;
+}
+
+.sptmkd-paragraf-italic {
+    text-align: justify;
+    font-style: italic;
+    margin-bottom: 25px;
+    line-height: 1.55;
+}
+
+.sptmkd-ttd-container {
+    margin-top: 45px;
+    float: right;
+    width: 270px;
+    text-align: center;
+    font-size: 12pt;
+    line-height: 1.4;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">SPTMKD (Surat Pernyataan Tidak Menggunakan Kendaraan Dinas)</h4>
+            <span class="text-muted small">Pilih pegawai/mitra untuk menerbitkan lembar pernyataan resmi siap cetak tanpa nomor surat.</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="small text-muted fw-semibold">Zoom Preview:</span>
+            <button class="btn btn-sm btn-light border px-2 py-0" onclick="adjustScaleSptmkd(-0.05)"><i class="bi bi-zoom-out"></i></button>
+            <button class="btn btn-sm btn-light border px-2 py-0" onclick="adjustScaleSptmkd(0.05)"><i class="bi bi-zoom-in"></i></button>
+            <button class="btn btn-sm btn-light border px-2 py-0 small" onclick="resetScaleSptmkd()">Reset</button>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Panel Kiri: Kontrol & Pilihan Pegawai -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <!-- Form Atribut Surat -->
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold text-dark mb-1">Tanggal Pernyataan</label>
+                        <input type="date" id="inputTglSuratSPTMKD" class="form-control form-control-sm border-slate-200" onchange="renderSPTMKDPreview()">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold text-dark mb-1">Nama Kegiatan</label>
+                        <input type="text" id="inputKegiatanSPTMKD" class="form-control form-control-sm border-slate-200" value="Menghadiri Kegiatan ini" placeholder="Contoh: Menghadiri Kegiatan ini" onkeyup="renderSPTMKDPreview()">
+                    </div>
+                </div>
+
+                <!-- Input Tempat Sementara Global (Samakan 1 untuk Semua) -->
+                <div class="mb-2">
+                    <label class="form-label small fw-bold text-dark mb-1">Samakan Tempat Serentak (Opsional)</label>
+                    <input type="text" id="inputTempatCustomSPTMKD" class="form-control form-control-sm border-slate-200" placeholder="Ketik untuk mengubah semua tempat sekaligus..." onkeyup="renderSPTMKDPreview()">
+                </div>
+
+                <!-- Toolbar Search Pegawai -->
+                <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm border-slate-200" id="searchPegawaiSPTMKD" placeholder="Cari nama atau NIP pegawai..." onkeyup="filterPegawaiSPTMKD()">
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2 pt-1 border-top">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="checkAllPegawaiSPTMKD" onchange="toggleSelectAllSPTMKD(this)">
+                        <label class="form-check-label small fw-bold text-dark" for="checkAllPegawaiSPTMKD">Pilih Semua</label>
+                    </div>
+                    <span class="small text-muted"><span id="selectedCountSPTMKD" class="fw-bold text-primary">0</span> orang terpilih</span>
+                </div>
+
+                <!-- List Checkbox Pegawai (Otomatis urut ke atas jika dicentang) -->
+                <div class="table-responsive border rounded bg-white" style="max-height: 240px; overflow-y: auto;">
+                    <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.82rem;">
+                        <tbody id="tbodyPegawaiSPTMKD">
+                            <% safePegawaiList.forEach((p, idx) => { %>
+                                <tr class="row-pegawai-sptmkd" data-index="<%= idx %>">
+                                    <td style="width: 35px;" class="text-center">
+                                        <input type="checkbox" class="form-check-input check-pegawai-sptmkd" data-json='<%- JSON.stringify(p) %>' data-index="<%= idx %>" onchange="handlePegawaiCheckChange(); urutkanListPegawaiKeAtas();">
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold text-dark item-nama"><%= p.nama %></div>
+                                        <div class="small text-muted"><%= p.jabatan || '-' %> &bull; <span class="font-monospace"><%= p.nip || '-' %></span></div>
+                                    </td>
+                                    <td style="width: 110px;" class="text-end">
+                                        <input type="text" class="form-control form-control-xs text-secondary fw-semibold border-slate-200 input-tempat-item" value="<%= p.asal || 'Koba' %>" title="Ubah tempat sementara untuk nama ini" onkeyup="renderSPTMKDPreview()" onclick="event.stopPropagation()">
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-3">
+                    <button class="btn btn-primary w-100 fw-bold shadow-sm" id="btnDownloadSPTMKD" onclick="downloadPDFSPTMKD()" disabled>
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF SPTMKD (<span id="btnSelectedCountSPTMKD">0</span>)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel Kanan: Live Preview Dokumen Persis Word -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 p-3 bg-dark">
+                <div class="d-flex justify-content-between align-items-center mb-2 text-white">
+                    <span class="small fw-bold"><i class="bi bi-file-earmark-text me-1"></i> Pratinjau Dokumen SPTMKD:</span>
+                    <span class="badge bg-secondary" id="pageCountSPTMKDBadge">0 Lembar</span>
+                </div>
+
+                <div class="preview-viewport-sptmkd" id="previewViewportSPTMKD">
+                    <div class="preview-scale-wrapper-sptmkd" id="previewScaleWrapperSPTMKD">
+                        <div id="renderAreaSPTMKD" style="width: 215mm;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let scaleSPTMKD = 0.72;
+let selectedPegawaiList = [];
+
+// Fungsi Menghapus Gelar Depan & Belakang (Hanya Mengambil Nama Polos)
+function cleanNamaPolos(rawNama) {
+    if (!rawNama) return '';
+    let nama = rawNama.trim();
+    
+    if (nama.includes(',')) {
+        nama = nama.split(',')[0].trim();
+    }
+    
+    const prefixGelar = [
+        /^ir\.\s+/i, /^drs\.\s+/i, /^dra\.\s+/i, /^dr\.\s+/i, /^prof\.\s+/i, /^h\.\s+/i, /^hj\.\s+/i
+    ];
+    prefixGelar.forEach(regex => {
+        nama = nama.replace(regex, '');
+    });
+    
+    return nama.trim();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('inputTglSuratSPTMKD').value = today;
+
+    const firstCheck = document.querySelector('.check-pegawai-sptmkd');
+    if (firstCheck) {
+        firstCheck.checked = true;
+        handlePegawaiCheckChange();
+        urutkanListPegawaiKeAtas();
+    }
+});
+
+function adjustScaleSptmkd(delta) {
+    scaleSPTMKD = Math.min(Math.max(scaleSPTMKD + delta, 0.4), 1.2);
+    applyScaleSPTMKD();
+}
+
+function resetScaleSptmkd() {
+    scaleSPTMKD = 0.72;
+    applyScaleSPTMKD();
+}
+
+function applyScaleSPTMKD() {
+    const wrapper = document.getElementById('previewScaleWrapperSPTMKD');
+    const area = document.getElementById('renderAreaSPTMKD');
+    wrapper.style.transform = `scale(${scaleSPTMKD})`;
+
+    const totalHeight = area.offsetHeight || 0;
+    const scaledHeight = totalHeight * scaleSPTMKD;
+    const diff = totalHeight - scaledHeight;
+    wrapper.style.marginBottom = totalHeight > 0 ? `-${diff}px` : '0px';
+}
+
+function formatIndoDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const day = d.getDate();
+    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function filterPegawaiSPTMKD() {
+    const q = document.getElementById('searchPegawaiSPTMKD').value.toLowerCase();
+    document.querySelectorAll('.row-pegawai-sptmkd').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(q) ? '' : 'none';
+    });
+}
+
+function toggleSelectAllSPTMKD(master) {
+    document.querySelectorAll('.check-pegawai-sptmkd').forEach(cb => {
+        const row = cb.closest('tr');
+        if (row && row.style.display !== 'none') {
+            cb.checked = master.checked;
+        }
+    });
+    handlePegawaiCheckChange();
+    urutkanListPegawaiKeAtas();
+}
+
+// Fungsi otomatis menaikkan baris yang dicentang ke urutan paling atas daftar
+function urutkanListPegawaiKeAtas() {
+    const tbody = document.getElementById('tbodyPegawaiSPTMKD');
+    const rows = Array.from(tbody.querySelectorAll('.row-pegawai-sptmkd'));
+
+    rows.sort((a, b) => {
+        const checkedA = a.querySelector('.check-pegawai-sptmkd').checked ? 1 : 0;
+        const checkedB = b.querySelector('.check-pegawai-sptmkd').checked ? 1 : 0;
+        return checkedB - checkedA; // Yang dicentang (1) ditaruh di atas (sebelum 0)
+    });
+
+    rows.forEach(r => tbody.appendChild(r));
+}
+
+function handlePegawaiCheckChange() {
+    const checked = Array.from(document.querySelectorAll('.check-pegawai-sptmkd:checked'));
+    selectedPegawaiList = checked.map(cb => {
+        const data = JSON.parse(cb.getAttribute('data-json'));
+        const rowTr = cb.closest('tr');
+        const inputTempat = rowTr.querySelector('.input-tempat-item');
+        return {
+            ...data,
+            customAsal: inputTempat ? inputTempat.value.trim() : (data.asal || 'Koba')
+        };
+    });
+
+    const count = selectedPegawaiList.length;
+    document.getElementById('selectedCountSPTMKD').textContent = count;
+    document.getElementById('btnSelectedCountSPTMKD').textContent = count;
+    document.getElementById('btnDownloadSPTMKD').disabled = (count === 0);
+    document.getElementById('pageCountSPTMKDBadge').textContent = `${count} Lembar`;
+
+    renderSPTMKDPreview();
+}
+
+function renderSPTMKDPreview() {
+    const renderArea = document.getElementById('renderAreaSPTMKD');
+    
+    const checked = Array.from(document.querySelectorAll('.check-pegawai-sptmkd:checked'));
+    selectedPegawaiList = checked.map(cb => {
+        const data = JSON.parse(cb.getAttribute('data-json'));
+        const rowTr = cb.closest('tr');
+        const inputTempat = rowTr.querySelector('.input-tempat-item');
+        return {
+            ...data,
+            customAsal: inputTempat ? inputTempat.value.trim() : (data.asal || 'Koba')
+        };
+    });
+
+    const count = selectedPegawaiList.length;
+    document.getElementById('selectedCountSPTMKD').textContent = count;
+    document.getElementById('btnSelectedCountSPTMKD').textContent = count;
+    document.getElementById('btnDownloadSPTMKD').disabled = (count === 0);
+    document.getElementById('pageCountSPTMKDBadge').textContent = `${count} Lembar`;
+
+    if (count === 0) {
+        renderArea.innerHTML = `
+            <div class="sptmkd-page d-flex align-items-center justify-content-center text-muted" style="height: 297mm;">
+                <div class="text-center">
+                    <i class="bi bi-file-earmark-check display-3 d-block mb-2 text-secondary"></i>
+                    Pilih satu atau lebih pegawai di panel kiri untuk melihat pratinjau SPTMKD.
+                </div>
+            </div>
+        `;
+        applyScaleSPTMKD();
+        return;
+    }
+
+    const tglSuratVal = document.getElementById('inputTglSuratSPTMKD').value;
+    const formattedDate = formatIndoDate(tglSuratVal);
+    const kegiatanText = document.getElementById('inputKegiatanSPTMKD').value.trim() || 'Menghadiri Kegiatan ini';
+    const globalCustomTempat = document.getElementById('inputTempatCustomSPTMKD').value.trim();
+
+    let html = '';
+
+    selectedPegawaiList.forEach(p => {
+        const tempatAsal = globalCustomTempat !== '' ? globalCustomTempat : (p.customAsal || p.asal || 'Koba');
+        const namaTanpaGelar = cleanNamaPolos(p.nama);
+
+        let pangkatGolText = '-';
+        if (p.pangkat && p.pangkat !== '-' && p.golongan && p.golongan !== '-') {
+            pangkatGolText = `${p.pangkat} / ${p.golongan}`;
+        } else if (p.golongan && p.golongan !== '-') {
+            pangkatGolText = p.golongan;
+        } else if (p.pangkat && p.pangkat !== '-') {
+            pangkatGolText = p.pangkat;
+        }
+
+        html += `
+        <div class="sptmkd-page sptmkd-render-page">
+            <div class="sptmkd-title">
+                SURAT PERNYATAAN TIDAK MENGGUNAKAN<br>
+                KENDARAAN DINAS
+            </div>
+
+            <div style="margin-bottom: 8px;">Yang bertanda tangan dibawah ini :</div>
+
+            <table class="table-sptmkd-identitas">
+                <tr>
+                    <td class="td-sptmkd-label">Nama</td>
+                    <td class="td-sptmkd-colon">:</td>
+                    <td>${namaTanpaGelar}</td>
+                </tr>
+                <tr>
+                    <td class="td-sptmkd-label">NIP</td>
+                    <td class="td-sptmkd-colon">:</td>
+                    <td>${p.nip || '-'}</td>
+                </tr>
+                <tr>
+                    <td class="td-sptmkd-label">Pangkat/Golongan</td>
+                    <td class="td-sptmkd-colon">:</td>
+                    <td>${pangkatGolText}</td>
+                </tr>
+                <tr>
+                    <td class="td-sptmkd-label">Jabatan</td>
+                    <td class="td-sptmkd-colon">:</td>
+                    <td>${p.jabatan || 'Mitra Statistik'}</td>
+                </tr>
+                <tr>
+                    <td class="td-sptmkd-label">Unit Kerja</td>
+                    <td class="td-sptmkd-colon">:</td>
+                    <td>BPS Kabupaten Bangka Tengah</td>
+                </tr>
+            </table>
+
+            <div class="sptmkd-paragraf">
+                Menerangkan bahwa dalam melaksanakan tugas kedinasan sesuai surat tugas, saya benar-benar tidak menggunakan kendaraan dinas untuk ${kegiatanText}. Demikian Pernyataan ini kami buat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya.
+            </div>
+
+            <div class="sptmkd-paragraf-italic">
+                Apabila terdapat kekeliruan dalam pertanggungjawaban SPD dan mengakibatkan kerugian negara. Saya bersedia dituntut sesuai peraturan yang berlaku dan mengembalikan biaya transport perjalanan dinas yang sudah terlanjur saya terima ke kas negara.
+            </div>
+
+            <div style="width: 100%; margin-top: 50px; display: flex; justify-content: flex-end;">
+                <div class="sptmkd-ttd-container">
+                    <div>${tempatAsal}, ${formattedDate}</div>
+                    <div style="margin-bottom: 85px;">Pelaksana Perjalanan Dinas</div>
+                    <div style="font-weight: bold;">${namaTanpaGelar}</div>
+                </div>
+            </div>
+        </div>
+        `;
+    });
+
+    renderArea.innerHTML = html;
+    setTimeout(applyScaleSPTMKD, 50);
+}
+
+async function downloadPDFSPTMKD() {
+    const pages = document.querySelectorAll('.sptmkd-render-page');
+    if (pages.length === 0) return;
+
+    const btn = document.getElementById('btnDownloadSPTMKD');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunduh...';
+
+    const isolateContainer = document.createElement('div');
+    isolateContainer.style.position = 'fixed';
+    isolateContainer.style.left = '-9999px';
+    isolateContainer.style.top = '0';
+    isolateContainer.style.width = '210mm';
+    isolateContainer.style.backgroundColor = '#ffffff';
+    isolateContainer.style.zIndex = '-9999';
+    document.body.appendChild(isolateContainer);
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+
+        for (let i = 0; i < pages.length; i++) {
+            const clone = pages[i].cloneNode(true);
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.transform = 'none';
+            isolateContainer.innerHTML = '';
+            isolateContainer.appendChild(clone);
+
+            const canvas = await html2canvas(clone, { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff', windowWidth: 1200 });
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+
+            if (i > 0) pdf.addPage('a4', 'portrait');
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        }
+
+        pdf.save(`SPTMKD_BPS_${Date.now()}.pdf`);
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF SPTMKD (${pages.length})`;
+    } catch(e) {
+        alert('Gagal mendownload PDF: ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF SPTMKD (${pages.length})`;
+    } finally {
+        document.body.removeChild(isolateContainer);
+    }
+}
+</script>
+
+<%- include('footer') %>

@@ -1,0 +1,729 @@
+<%- include('header.ejs') %>
+
+<style>
+/* Kustomisasi Tabel SPK Rapat, Padat & Scrollable Sesuai Layar */
+.table-scroll-container {
+    max-height: calc(100vh - 250px);
+    overflow-y: auto;
+    overflow-x: auto;
+}
+#tableSPK thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: #f8f9fa !important;
+    box-shadow: inset 0 -1px 0 #dee2e6;
+    padding: 7px 8px !important;
+    font-size: 0.84rem;
+    user-select: none;
+}
+#tableSPK th.sortable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+#tableSPK th.sortable:hover {
+    background-color: #e9ecef !important;
+}
+#tableSPK td {
+    padding: 5px 8px !important;
+    font-size: 0.83rem;
+    line-height: 1.25;
+}
+#tableSPK .badge {
+    font-size: 0.72rem;
+    padding: 3px 6px;
+}
+#tableSPK .btn-group .btn {
+    padding: 1px 6px;
+    font-size: 0.78rem;
+}
+.sort-icon {
+    font-size: 0.75rem;
+    opacity: 0.45;
+    margin-left: 3px;
+}
+.sort-icon.active {
+    opacity: 1;
+    color: #0d6efd;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold text-dark mb-0">SPK (Surat Perjanjian Kerja)</h4>
+            <span class="text-muted small">Kelola dan terbitkan penomoran SPK (SPK Standar & SPK-MBG) secara cepat dan massal.</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-danger btn-sm fw-semibold shadow-sm" id="btnDeleteSelected" onclick="deleteSelectedSPK()" style="display: none;">
+                <i class="bi bi-trash me-1"></i> Hapus Terpilih (<span id="selectedCountBadge">0</span>)
+            </button>
+            <button class="btn btn-outline-success btn-sm fw-semibold shadow-sm" onclick="exportSPKExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalImportSPK">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTambahSPK" onclick="initModalTambahSPK()">
+                <i class="bi bi-plus-lg me-1"></i> Tambah / Terbitkan SPK
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
+        <div class="card-body p-2">
+            <div class="row g-2">
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light border-slate-200"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-slate-200" id="searchKeyword" placeholder="Cari Nomor SPK..." onkeyup="filterSPKTable()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm border-slate-200" id="filterKategori" onchange="filterSPKTable()">
+                        <option value="">Semua Format SPK</option>
+                        <option value="SPK">SPK Standar (/SPK/)</option>
+                        <option value="SPK-MBG">SPK MBG (/SPK-MBG/)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm border-slate-200" id="filterBulan" onchange="filterSPKTable()">
+                        <option value="">Semua Bulan</option>
+                        <option value="01">Januari</option>
+                        <option value="02">Februari</option>
+                        <option value="03">Maret</option>
+                        <option value="04">April</option>
+                        <option value="05">Mei</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">Agustus</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Desember</option>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <input type="number" class="form-control form-control-sm border-slate-200" id="filterTahun" value="2026" placeholder="Tahun" onchange="filterSPKTable()">
+                </div>
+                <div class="col-md-1 text-end">
+                    <button type="button" class="btn btn-danger btn-sm border w-100 fw-semibold text-white shadow-sm" onclick="konfirmasiResetFilter()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabel Data Penomoran SPK (Scrollable Seukuran Layar) -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-body p-0">
+            <div class="table-responsive table-scroll-container">
+                <table class="table table-hover align-middle mb-0" id="tableSPK">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 40px;" class="text-center">
+                                <input type="checkbox" class="form-check-input" id="checkAllSPK" onchange="toggleSelectAllSPK(this)">
+                            </th>
+                            <th style="width: 50px;" class="text-center sortable" onclick="sortTableSPK(1, 'number')" title="Urutkan No">
+                                No <i class="bi bi-arrow-down-up sort-icon" id="sortIcon1"></i>
+                            </th>
+                            <th style="width: 100px;" class="text-center sortable" onclick="sortTableSPK(2, 'number')" title="Urutkan No Urut">
+                                No. Urut <i class="bi bi-arrow-down-up sort-icon" id="sortIcon2"></i>
+                            </th>
+                            <th class="sortable" onclick="sortTableSPK(3, 'string')" title="Urutkan Nomor SPK">
+                                Nomor SPK <i class="bi bi-arrow-down-up sort-icon" id="sortIcon3"></i>
+                            </th>
+                            <th style="width: 220px;" class="sortable" onclick="sortTableSPK(4, 'string')" title="Urutkan Kategori SPK">
+                                Jenis / Kategori SPK <i class="bi bi-arrow-down-up sort-icon" id="sortIcon4"></i>
+                            </th>
+                            <th style="width: 150px;" class="text-center sortable" onclick="sortTableSPK(5, 'date')" title="Urutkan Tanggal">
+                                Tanggal SPK <i class="bi bi-arrow-down-up sort-icon" id="sortIcon5"></i>
+                            </th>
+                            <th style="width: 90px;" class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodySPK">
+                        <% if (typeof suratList !== 'undefined' && suratList.length > 0) { %>
+                            <% suratList.forEach((item, index) => { %>
+                                <% 
+                                    let urutStr = '-';
+                                    const match = (item.nomor_surat || '').match(/^B-(\d{2})(\d{2})(\d{2})\//i);
+                                    if (match && match[3]) urutStr = match[3];
+                                %>
+                                <tr>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input spk-item-check" value="<%= item.id %>" onchange="updateDeleteSelectedBtn()">
+                                    </td>
+                                    <td class="text-center text-muted fw-semibold no-col"><%= index + 1 %></td>
+                                    <td class="text-center font-monospace text-muted fw-bold"><%= urutStr %></td>
+                                    <td>
+                                        <div class="font-monospace fw-bold text-primary"><%= item.nomor_surat %></div>
+                                    </td>
+                                    <td>
+                                        <% if ((item.nomor_surat || '').includes('SPK-MBG')) { %>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">SPK MBG (Pengolahan Peta)</span>
+                                        <% } else { %>
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">SPK Standar / Wilkerstat</span>
+                                        <% } %>
+                                    </td>
+                                    <td class="text-center font-monospace text-muted"><%= item.tanggal_surat %></td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-light border text-warning" title="Sunting SPK" onclick='editSPK(<%- JSON.stringify(item) %>)'>
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-light border text-danger" title="Hapus SPK" onclick="konfirmasiHapusSPK('<%= item.id %>', '<%= item.nomor_surat %>')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">Belum ada data penomoran Surat Perjanjian Kerja (SPK).</td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS SPK -->
+<div class="modal fade" id="modalConfirmDeleteSPK" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitleSPK">Hapus SPK?</p>
+                <p class="text-muted small mb-0">Data SPK ini akan dihapus permanen dari sistem.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDeleteSPK">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI RESET TOTAL SPK DENGAN PASSWORD 0000 -->
+<div class="modal fade" id="modalConfirmResetFilter" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-shield-lock me-2"></i>Reset Total SPK</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body py-3 px-3">
+                <p class="mb-2 text-dark small text-center">Masukkan sandi keamanan untuk <strong>mengosongkan seluruh data</strong> SPK:</p>
+                <div class="mb-2">
+                    <input type="password" id="resetPasswordInput" class="form-control form-control-sm text-center font-monospace fw-bold" placeholder="Masukkan Sandi" maxlength="10" onkeypress="handleResetEnter(event)">
+                    <div id="resetErrorMsg" class="text-danger small mt-1 text-center d-none" style="font-size: 0.75rem;">
+                        <i class="bi bi-exclamation-circle me-1"></i>Sandi salah!
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnProsesResetSPK" onclick="executeResetFilter()">Ya, Reset Semua</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah SPK -->
+<div class="modal fade" id="modalTambahSPK" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0">
+                    <i class="bi bi-file-earmark-plus text-primary me-1"></i> Terbitkan Penomoran SPK Massal
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-dark mb-1">Tanggal Surat SPK <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm border-slate-200" id="spkTanggalInput" required onchange="renderSPKPreviewList()">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-dark mb-1">Jenis / Format SPK <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm border-slate-200" id="spkJenisSelect" onchange="renderSPKPreviewList()">
+                            <option value="SPK">SPK Standar / Wilkerstat (B-MMDDNN/19040/SPK/YYYY)</option>
+                            <option value="SPK-MBG">SPK MBG Pengolahan Peta (B-MMDDNN/19040/SPK-MBG/YYYY)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-dark mb-1">Jumlah Nomor yang Ingin Diterbitkan <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control form-control-sm border-slate-200 fw-bold font-monospace" id="spkJumlahInput" value="5" min="1" max="500" oninput="renderSPKPreviewList()">
+                </div>
+
+                <div class="pt-2 border-top">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-bold text-dark"><i class="bi bi-list-ol me-1"></i> Pratinjau Daftar Nomor yang Dihasilkan:</span>
+                        <span class="badge bg-primary" id="previewBadgeTotal">5 Nomor</span>
+                    </div>
+
+                    <div class="table-responsive border rounded bg-light" style="max-height: 220px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.8rem;">
+                            <thead class="table-secondary sticky-top">
+                                <tr class="text-center">
+                                    <th style="width: 45px; padding: 4px 6px;">No</th>
+                                    <th style="width: 60px; padding: 4px 6px;">Urut</th>
+                                    <th style="padding: 4px 6px;">Nomor SPK Otomatis</th>
+                                    <th style="width: 120px; padding: 4px 6px;">Tanggal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyPreviewSPK"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2 d-flex justify-content-between">
+                <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold px-4" id="btnSimpanSPKMassal" onclick="submitSPKMassal()">
+                    <i class="bi bi-check2-all me-1"></i> Simpan & Terbitkan Penomoran
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Sunting SPK -->
+<div class="modal fade" id="modalEditSPK" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-pencil-square me-1"></i> Sunting SPK</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formEditSPK" onsubmit="handleUpdateSPK(event)">
+                <input type="hidden" id="editSPKId">
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor SPK <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm bg-light font-monospace fw-bold text-primary" id="editSPKNomor" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Tanggal SPK <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm border-slate-200" id="editSPKTanggal" required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-light btn-sm border" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL SPK -->
+<div class="modal fade" id="modalImportSPK" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-file-earmark-excel me-1 text-success"></i> Import SPK dari Excel</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/surat/spk/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (.xlsx / .xls):</span>
+                        <a href="/surat/spk/download-template" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm text-decoration-none" style="font-size: 0.76rem;">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </a>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls" required>
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">Struktur kolom: <strong>Nomor SPK, Tanggal Surat, Nama Petugas / Pihak II, Tentang / Pekerjaan</strong></small>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <a href="/surat/spk/download-template" class="btn btn-link btn-sm text-primary text-decoration-none p-0">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Unduh Blanko Template (.xlsx)
+                    </a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">Upload & Import</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const existingSPKData = <%- JSON.stringify(typeof suratList !== 'undefined' ? suratList : []) %>;
+let generatedBatchSPK = [];
+let sortDirections = {};
+let targetDeleteSPKId = null;
+
+function sortTableSPK(colIndex, type) {
+    const tbody = document.getElementById('tbodySPK');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length === 0 || rows[0].children.length < 6) return;
+
+    const isAsc = !sortDirections[colIndex];
+    sortDirections = {};
+    sortDirections[colIndex] = isAsc;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up sort-icon';
+    });
+
+    const activeIcon = document.getElementById(`sortIcon${colIndex}`);
+    if (activeIcon) {
+        activeIcon.className = `bi bi-arrow-${isAsc ? 'up' : 'down'} sort-icon active`;
+    }
+
+    rows.sort((rowA, rowB) => {
+        let valA = rowA.children[colIndex].textContent.trim();
+        let valB = rowB.children[colIndex].textContent.trim();
+
+        if (type === 'number') {
+            return isAsc ? (parseInt(valA, 10) - parseInt(valB, 10)) : (parseInt(valB, 10) - parseInt(valA, 10));
+        } else if (type === 'date') {
+            const dateA = new Date(valA).getTime() || 0;
+            const dateB = new Date(valB).getTime() || 0;
+            return isAsc ? (dateA - dateB) : (dateB - dateA);
+        } else {
+            return isAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+    });
+
+    tbody.innerHTML = '';
+    let counter = 1;
+    rows.forEach(r => {
+        if (r.querySelector('.no-col') && r.style.display !== 'none') {
+            r.querySelector('.no-col').textContent = counter++;
+        }
+        tbody.appendChild(r);
+    });
+}
+
+function initModalTambahSPK() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('spkTanggalInput').value = today;
+    document.getElementById('spkJumlahInput').value = 5;
+    renderSPKPreviewList();
+}
+
+function getNextStartUrutAuto() {
+    const tgl = document.getElementById('spkTanggalInput').value;
+    const jenis = document.getElementById('spkJenisSelect').value;
+    if (!tgl) return 1;
+
+    let maxUrut = 0;
+    existingSPKData.forEach(item => {
+        if (item.tanggal_surat === tgl && item.nomor_surat) {
+            const regex = (jenis === 'SPK-MBG')
+                ? /^B-(\d{2})(\d{2})(\d{2})\/19040\/SPK-MBG\//i
+                : /^B-(\d{2})(\d{2})(\d{2})\/19040\/SPK\//i;
+            const match = item.nomor_surat.match(regex);
+            if (match && match[3]) {
+                const num = parseInt(match[3], 10);
+                if (num > maxUrut) maxUrut = num;
+            }
+        }
+    });
+
+    return maxUrut + 1;
+}
+
+function renderSPKPreviewList() {
+    const tgl = document.getElementById('spkTanggalInput').value;
+    const jenis = document.getElementById('spkJenisSelect').value;
+    const count = parseInt(document.getElementById('spkJumlahInput').value, 10) || 1;
+    if (!tgl) return;
+
+    const startUrut = getNextStartUrutAuto();
+    const d = new Date(tgl);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yyyy = d.getFullYear();
+
+    generatedBatchSPK = [];
+    const tbody = document.getElementById('tbodyPreviewSPK');
+    tbody.innerHTML = '';
+
+    for (let i = 0; i < count; i++) {
+        const urut = startUrut + i;
+        const nn = String(urut).padStart(2, '0');
+        const nomor = `B-${mm}${dd}${nn}/19040/${jenis}/${yyyy}`;
+
+        generatedBatchSPK.push({
+            nomor_surat: nomor,
+            tanggal_surat: tgl,
+            kategori: jenis,
+            tujuan: '-',
+            anggaran_kode: '-',
+            penerima: '-',
+            wilayah_tugas: 'Kab. Bangka Tengah',
+            tanggal_kegiatan: tgl,
+            penandatangan: 'Pejabat Pembuat Komitmen BPS Kab. Bangka Tengah'
+        });
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-center text-muted fw-semibold py-1">${i + 1}</td>
+            <td class="text-center font-monospace fw-bold py-1">${nn}</td>
+            <td class="py-1"><span class="font-monospace fw-bold text-primary">${nomor}</span></td>
+            <td class="text-center font-monospace text-muted py-1">${tgl}</td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    document.getElementById('previewBadgeTotal').textContent = `${count} Nomor Terbuat`;
+}
+
+async function submitSPKMassal() {
+    if (!generatedBatchSPK || generatedBatchSPK.length === 0) return;
+
+    const btn = document.getElementById('btnSimpanSPKMassal');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+
+    try {
+        const res = await fetch('/surat/spk/save-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: generatedBatchSPK })
+        });
+        const result = await res.json();
+        if (result.success) {
+            window.location.reload();
+        } else {
+            alert('Gagal menyimpan SPK: ' + (result.message || 'Error'));
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-all me-1"></i> Simpan & Terbitkan Penomoran';
+        }
+    } catch (err) {
+        alert('Terjadi kesalahan koneksi saat menyimpan SPK.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-all me-1"></i> Simpan & Terbitkan Penomoran';
+    }
+}
+
+function editSPK(data) {
+    document.getElementById('editSPKId').value = data.id;
+    document.getElementById('editSPKNomor').value = data.nomor_surat;
+    document.getElementById('editSPKTanggal').value = data.tanggal_surat;
+    new bootstrap.Modal(document.getElementById('modalEditSPK')).show();
+}
+
+function handleUpdateSPK(e) {
+    e.preventDefault();
+    const id = document.getElementById('editSPKId').value;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/spk/edit/${id}`;
+
+    const fields = {
+        nomor_surat: document.getElementById('editSPKNomor').value,
+        tanggal_surat: document.getElementById('editSPKTanggal').value,
+        kategori: document.getElementById('editSPKNomor').value.includes('SPK-MBG') ? 'SPK-MBG' : 'SPK',
+        penerima: '-',
+        tujuan: '-',
+        wilayah_tugas: 'Kab. Bangka Tengah',
+        anggaran_kode: '-',
+        tanggal_kegiatan: document.getElementById('editSPKTanggal').value,
+        penandatangan: 'Pejabat Pembuat Komitmen BPS Kab. Bangka Tengah'
+    };
+
+    for (const [key, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = value;
+        form.appendChild(input);
+    }
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function konfirmasiHapusSPK(id, nomor) {
+    targetDeleteSPKId = id;
+    document.getElementById('deletePromptTitleSPK').textContent = `Hapus penomoran SPK "${nomor}"?`;
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteSPK')).show();
+}
+
+document.getElementById('btnExecuteDeleteSPK').addEventListener('click', () => {
+    if (!targetDeleteSPKId) return;
+    const btn = document.getElementById('btnExecuteDeleteSPK');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/surat/spk/delete/${targetDeleteSPKId}`;
+    document.body.appendChild(form);
+    form.submit();
+});
+
+function toggleSelectAllSPK(master) {
+    document.querySelectorAll('.spk-item-check').forEach(cb => cb.checked = master.checked);
+    updateDeleteSelectedBtn();
+}
+
+function updateDeleteSelectedBtn() {
+    const checkedBoxes = document.querySelectorAll('.spk-item-check:checked');
+    const btn = document.getElementById('btnDeleteSelected');
+    const badge = document.getElementById('selectedCountBadge');
+    if (checkedBoxes.length > 0) {
+        btn.style.display = '';
+        badge.textContent = checkedBoxes.length;
+    } else {
+        btn.style.display = 'none';
+    }
+}
+
+async function deleteSelectedSPK() {
+    const checkedBoxes = Array.from(document.querySelectorAll('.spk-item-check:checked'));
+    const ids = checkedBoxes.map(cb => parseInt(cb.value, 10));
+    if (ids.length === 0) return;
+
+    if (confirm(`Yakin ingin menghapus ${ids.length} nomor SPK terpilih?`)) {
+        try {
+            const res = await fetch('/surat/spk/delete-multiple', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids })
+            });
+            const result = await res.json();
+            if (result.success) {
+                window.location.reload();
+            } else {
+                alert('Gagal menghapus data: ' + result.message);
+            }
+        } catch (e) {
+            alert('Terjadi kesalahan saat menghapus data.');
+        }
+    }
+}
+
+function konfirmasiResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    if (input) {
+        input.value = '';
+        input.classList.remove('is-invalid');
+    }
+    if (err) err.classList.add('d-none');
+    
+    const modalEl = document.getElementById('modalConfirmResetFilter');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+    setTimeout(() => { if (input) input.focus(); }, 300);
+}
+
+function handleResetEnter(e) {
+    if (e.key === 'Enter') {
+        executeResetFilter();
+    }
+}
+
+async function executeResetFilter() {
+    const input = document.getElementById('resetPasswordInput');
+    const err = document.getElementById('resetErrorMsg');
+    const pass = input ? input.value.trim() : '';
+
+    if (pass !== '0000') {
+        if (input) input.classList.add('is-invalid');
+        if (err) {
+            err.textContent = 'Sandi keamanan salah!';
+            err.classList.remove('d-none');
+        }
+        if (input) input.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnProsesResetSPK');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mereset...';
+    }
+
+    try {
+        const res = await fetch('/surat/spk/reset-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pass })
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            window.location.href = '/surat/spk?msg=Seluruh+data+SPK+berhasil+dikosongkan';
+        } else {
+            if (err) {
+                err.textContent = result.message || 'Gagal reset data';
+                err.classList.remove('d-none');
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Reset Semua';
+            }
+        }
+    } catch (e) {
+        window.location.reload();
+    }
+}
+
+function filterSPKTable() {
+    const kw = (document.getElementById('searchKeyword').value || '').toLowerCase();
+    const kat = document.getElementById('filterKategori').value || '';
+    const bln = document.getElementById('filterBulan').value || '';
+    const thn = document.getElementById('filterTahun').value || '';
+    const rows = document.querySelectorAll('#tbodySPK tr');
+    let counter = 1;
+
+    rows.forEach(r => {
+        if (r.children.length < 6) return;
+        const noText = r.children[3] ? r.children[3].textContent.toLowerCase() : '';
+        const tglText = r.children[5] ? r.children[5].textContent.trim() : '';
+
+        let matchKw = noText.includes(kw);
+        let matchKat = true;
+        let matchBln = true;
+        let matchThn = true;
+
+        if (kat === 'SPK-MBG') matchKat = noText.includes('spk-mbg');
+        else if (kat === 'SPK') matchKat = noText.includes('/spk/') && !noText.includes('spk-mbg');
+
+        if (tglText && bln) matchBln = tglText.split('-')[1] === bln;
+        if (tglText && thn) matchThn = tglText.startsWith(thn);
+
+        if (matchKw && matchKat && matchBln && matchThn) {
+            r.style.display = '';
+            if (r.querySelector('.no-col')) r.querySelector('.no-col').textContent = counter++;
+        } else {
+            r.style.display = 'none';
+        }
+    });
+}
+
+function resetSPKFilter() {
+    document.getElementById('searchKeyword').value = '';
+    document.getElementById('filterKategori').value = '';
+    document.getElementById('filterBulan').value = '';
+    document.getElementById('filterTahun').value = '2026';
+    filterSPKTable();
+}
+
+function exportSPKExcel() {
+    window.location.href = '/surat/spk/export-excel';
+}
+</script>
+
+<%- include('footer.ejs') %>

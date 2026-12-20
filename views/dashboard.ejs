@@ -1,0 +1,297 @@
+<%- include('header.ejs') %>
+
+<style>
+/* Background Khusus Halaman Dashboard (Tema Glassmorphism) */
+#page-content-wrapper {
+    background: linear-gradient(135deg, rgba(240, 244, 255, 0.88) 0%, rgba(224, 238, 255, 0.85) 50%, rgba(238, 242, 255, 0.9) 100%),
+                radial-gradient(circle at 10% 20%, rgba(37, 99, 235, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(14, 165, 233, 0.08) 0%, transparent 40%) !important;
+    background-attachment: fixed !important;
+}
+
+.dash-card {
+    background: rgba(255, 255, 255, 0.94) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.dash-card:hover {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.07), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Styling Dropdown TA pada Badge Pojok Kiri Atas */
+.ta-badge-dropdown {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-color: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #1e293b !important;
+    font-weight: 700;
+    font-size: 0.82rem;
+    padding: 0.28rem 1.8rem 0.28rem 0.75rem;
+    border-radius: 50rem;
+    cursor: pointer;
+    outline: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23334155' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 12px 12px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+}
+.ta-badge-dropdown:hover {
+    background-color: #f1f5f9 !important;
+    border-color: #94a3b8 !important;
+}
+.ta-badge-dropdown:focus {
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+</style>
+
+<div class="main-content p-4">
+    <!-- Header / Baris Tombol Pemilihan Tahun Anggaran (TA) -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <!-- Dropdown TA yang terintegrasi langsung di pojok atas -->
+        <div class="d-inline-block">
+            <select id="globalTADropdown" class="ta-badge-dropdown" onchange="switchGlobalTA(this.value)">
+                <option value="2026" <%= (typeof currentYear !== 'undefined' && currentYear === '2026') ? 'selected' : '' %>>📅 TA 2026</option>
+                <option value="2027" <%= (typeof currentYear !== 'undefined' && currentYear === '2027') ? 'selected' : '' %>>📅 TA 2027</option>
+                <option value="2028" <%= (typeof currentYear !== 'undefined' && currentYear === '2028') ? 'selected' : '' %>>📅 TA 2028</option>
+                <option value="2025" <%= (typeof currentYear !== 'undefined' && currentYear === '2025') ? 'selected' : '' %>>📅 TA 2025</option>
+                <option value="2024" <%= (typeof currentYear !== 'undefined' && currentYear === '2024') ? 'selected' : '' %>>📅 TA 2024</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Banner Selamat Datang BPS Dinamis Per Satker -->
+    <div class="card border-0 rounded-4 text-white shadow-sm mb-4" style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);">
+        <div class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-white text-primary d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 58px; height: 58px; font-size: 1.2rem; flex-shrink: 0;">
+                    <%= (typeof satkerInfo !== 'undefined' && satkerInfo.singkat) ? satkerInfo.singkat.replace(/BADAN PUSAT STATISTIK/gi, '').trim().substring(0, 4) : 'BPS' %>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                        <span class="badge bg-warning text-dark fw-bold px-2 py-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">SATUAN KERJA</span>
+                        <span class="badge bg-white bg-opacity-25 text-white fw-semibold px-2 py-1" style="font-size: 0.7rem;"><%= (typeof satkerInfo !== 'undefined' && satkerInfo.nama) ? satkerInfo.nama : 'BADAN PUSAT STATISTIK KAB. BANGKA TENGAH' %></span>
+                    </div>
+                    <h5 class="fw-bold mb-1">Selamat Datang, <%= (typeof satkerInfo !== 'undefined' && satkerInfo.nama) ? satkerInfo.nama : 'BADAN PUSAT STATISTIK KAB. BANGKA TENGAH' %>!</h5>
+                    <div class="d-flex align-items-center gap-3 text-white-50 small flex-wrap">
+                        <span><i class="bi bi-envelope me-1"></i> <%= (typeof satkerInfo !== 'undefined' && satkerInfo.email) ? satkerInfo.email : 'bps1904@bps.go.id' %></span>
+                        <span><i class="bi bi-geo-alt me-1"></i> <%= (typeof currentUser !== 'undefined' && currentUser.asal) ? currentUser.asal : 'Koba' %>, Bangka Belitung</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Real-time Clock & Real-time Date Banner -->
+            <div class="text-md-end flex-shrink-0">
+                <div class="small text-white-50 mb-1" id="dashDateText">
+                    <i class="bi bi-calendar-event me-1"></i> <span id="realtimeDateString">Memuat Tanggal...</span>
+                </div>
+                <div class="d-inline-flex align-items-center gap-1 bg-white bg-opacity-10 border border-white border-opacity-25 rounded-3 px-3 py-1 text-white">
+                    <div class="text-center">
+                        <span class="fw-bold font-monospace fs-5 d-block lh-1" id="dashJam">00</span>
+                        <small style="font-size: 0.62rem;" class="text-white-50">JAM</small>
+                    </div>
+                    <span class="fw-bold fs-5 text-white-50 px-1">:</span>
+                    <div class="text-center">
+                        <span class="fw-bold font-monospace fs-5 d-block lh-1" id="dashMenit">00</span>
+                        <small style="font-size: 0.62rem;" class="text-white-50">MENIT</small>
+                    </div>
+                    <span class="fw-bold fs-5 text-white-50 px-1">:</span>
+                    <div class="text-center">
+                        <span class="fw-bold font-monospace fs-5 d-block lh-1 text-warning" id="dashDetik">00</span>
+                        <small style="font-size: 0.62rem;" class="text-warning">DETIK</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grid Konten Dashboard -->
+    <div class="row g-4 mb-4">
+        <!-- Kolom Kiri: Ringkasan Total Surat Masuk & Keluar -->
+        <div class="col-lg-3">
+            <div class="d-flex flex-column gap-3 h-100">
+                <!-- Card Surat Masuk -->
+                <div class="card dash-card border-0 shadow-sm rounded-4 text-center p-4 flex-fill d-flex flex-column justify-content-center">
+                    <div class="text-muted fw-bold small text-uppercase mb-2" style="letter-spacing: 0.5px;">Surat Masuk</div>
+                    <div class="display-4 fw-bold text-primary mb-0"><%= totalMasuk || 0 %></div>
+                </div>
+                <!-- Card Surat Keluar -->
+                <div class="card dash-card border-0 shadow-sm rounded-4 text-center p-4 flex-fill d-flex flex-column justify-content-center">
+                    <div class="text-muted fw-bold small text-uppercase mb-2" style="letter-spacing: 0.5px;">Surat Keluar</div>
+                    <div class="display-4 fw-bold text-success mb-0"><%= totalKeluar || 0 %></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Tengah: Grafik Tren Persuratan -->
+        <div class="col-lg-5">
+            <div class="card dash-card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-transparent border-0 pt-4 pb-0 text-center">
+                    <h6 class="fw-bold text-dark mb-0">Grafik Tren Persuratan</h6>
+                </div>
+                <div class="card-body p-3 d-flex align-items-center justify-content-center">
+                    <div style="position: relative; width: 100%; height: 320px;">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan: Rekapitulasi Lengkap Seluruh Surat -->
+        <div class="col-lg-4">
+            <div class="card dash-card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-transparent border-0 pt-4 pb-2 text-center">
+                    <h6 class="fw-bold text-dark mb-0">Rekapitulasi Surat</h6>
+                </div>
+                <div class="card-body p-0" style="max-height: 380px; overflow-y: auto;">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 bg-transparent" style="font-size: 0.84rem;">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th class="ps-3 py-2 text-muted fw-semibold">Jenis Surat</th>
+                                    <th class="pe-3 py-2 text-end text-muted fw-semibold" style="width: 105px;">Jumlah</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-person-vcard text-muted me-2"></i> Surat Tugas</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.surat_tugas) ? counts.surat_tugas : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-briefcase text-muted me-2"></i> SPD</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.spd) ? counts.spd : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-award text-muted me-2"></i> SK Kegiatan</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.sk) ? counts.sk : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-award-fill text-muted me-2"></i> SK KPA</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.sk_kpa) ? counts.sk_kpa : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-cash-stack text-muted me-2"></i> SK KGB</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.sk_kgb) ? counts.sk_kgb : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-calendar-check text-muted me-2"></i> SK Cuti Besar</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.sk_cuti) ? counts.sk_cuti : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-cart-check text-muted me-2"></i> Surat PBJ & PPK</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.surat_pbj_ppk) ? counts.surat_pbj_ppk : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-box-seam text-muted me-2"></i> BAST</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.bast) ? counts.bast : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-boxes text-muted me-2"></i> BAST (MBG/Peta)</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.bast2) ? counts.bast2 : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-journal-text text-muted me-2"></i> Nota Dinas</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.nota_dinas) ? counts.nota_dinas : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-file-earmark-bar-graph text-muted me-2"></i> BRS</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.brs) ? counts.brs : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-diagram-3 text-muted me-2"></i> SOP</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.sop) ? counts.sop : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-pen text-muted me-2"></i> SPK</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.spk) ? counts.spk : 0 %> surat</td>
+                                </tr>
+                                <tr>
+                                    <td class="ps-3 py-2"><i class="bi bi-three-dots text-muted me-2"></i> Lainnya...</td>
+                                    <td class="pe-3 py-2 text-end fw-semibold text-dark"><%= (counts && counts.surat_lainnya) ? counts.surat_lainnya : 0 %> surat</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function switchGlobalTA(ta) {
+    window.location.href = `/?ta=${ta}`;
+}
+
+function updateDashClockAndDate() {
+    const now = new Date();
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    const dateStr = now.toLocaleDateString('id-ID', options);
+    const dateEl = document.getElementById('realtimeDateString');
+    if (dateEl) dateEl.textContent = dateStr;
+
+    document.getElementById('dashJam').textContent = String(now.getHours()).padStart(2, '0');
+    document.getElementById('dashMenit').textContent = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('dashDetik').textContent = String(now.getSeconds()).padStart(2, '0');
+}
+
+setInterval(updateDashClockAndDate, 1000);
+updateDashClockAndDate();
+
+document.addEventListener('DOMContentLoaded', () => {
+    const ctx = document.getElementById('trendChart').getContext('2d');
+    const trendData = <%- JSON.stringify(typeof trendData !== 'undefined' ? trendData : { labels: ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'], values: [0,0,0,0,0,0,0,0,0,0,0,0] }) %>;
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: trendData.labels,
+            datasets: [{
+                label: 'Jumlah Surat Keluar',
+                data: trendData.values,
+                borderColor: '#1d4ed8',
+                backgroundColor: 'rgba(29, 78, 216, 0.08)',
+                borderWidth: 2,
+                pointBackgroundColor: '#1d4ed8',
+                pointRadius: 3.5,
+                pointHoverRadius: 5,
+                fill: true,
+                tension: 0.35
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return ' ' + context.parsed.y + ' Surat';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0, font: { size: 10 } },
+                    grid: { color: 'rgba(0, 0, 0, 0.04)' }
+                },
+                x: {
+                    ticks: { font: { size: 10 } },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+});
+</script>
+
+<%- include('footer.ejs') %>

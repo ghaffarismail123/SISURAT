@@ -1,0 +1,1138 @@
+<%- include('header') %>
+
+<!-- Library html2canvas & jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- Library html-docx untuk Ekspor ke Format Word (.docx) -->
+<script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js"></script>
+
+<style>
+.preview-viewport {
+    background: #4a4d50;
+    padding: 24px 12px;
+    border-radius: 8px;
+    height: 820px;
+    max-height: 820px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.preview-viewport.is-empty {
+    justify-content: center;
+}
+
+.preview-scale-wrapper {
+    transform: scale(0.72);
+    transform-origin: top center;
+    width: 215mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Format Halaman BAST (A4) */
+.bast-doc-page {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    padding: 2.1cm 1.8cm 1.4cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    margin: 0 auto 25px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 11pt;
+    line-height: 1.35;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+/* Surat Tugas Halaman 1: Font +1 pt (12pt) dan line-height +5% (1.42) */
+.doc-page-1 {
+    width: 215mm;
+    height: 330mm;
+    min-height: 330mm;
+    max-height: 330mm;
+    padding: 2.1cm 1.8cm 1.4cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    margin: 0 auto 25px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 12pt;
+    line-height: 1.42;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.doc-page-2 {
+    width: 215mm;
+    height: 330mm;
+    min-height: 330mm;
+    max-height: 330mm;
+    padding: 1.5cm 1.8cm 1.4cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    margin: 0 auto 25px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 11pt;
+    line-height: 1.35;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+/* Header Kop BAST */
+.kop-bast-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-bottom: 6px;
+    font-family: 'Times New Roman', Times, serif;
+}
+.kop-bast-header img {
+    width: 78px;
+    height: auto;
+}
+.kop-bast-text {
+    text-align: center;
+    font-family: 'Times New Roman', Times, serif;
+}
+.kop-bast-text .instansi-1 {
+    font-size: 14pt;
+    font-weight: bold;
+    color: #000000;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+}
+.kop-bast-text .instansi-2 {
+    font-size: 14pt;
+    font-weight: bold;
+    color: #000000;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+}
+.kop-bast-text .alamat-instansi {
+    font-size: 12pt;
+    color: #000000;
+    margin-top: 3px;
+    line-height: 1.2;
+}
+.line-bast-double {
+    border-top: 2px solid #000000;
+    border-bottom: 0.75px solid #000000;
+    height: 3px;
+    margin-bottom: 16px;
+}
+
+.bast-title-box {
+    text-align: center;
+    font-weight: bold;
+    font-size: 11.5pt;
+    line-height: 1.25;
+    margin-bottom: 16px;
+    font-family: 'Times New Roman', Times, serif;
+}
+.bast-nomor-box {
+    font-weight: normal;
+    margin-top: 3px;
+}
+
+.table-bast-pihak {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+    line-height: 1.35;
+    margin: 4px 0;
+    font-family: 'Times New Roman', Times, serif;
+}
+.table-bast-pihak td {
+    vertical-align: top;
+    padding: 2px 0;
+}
+
+/* Format SPD Folio F4 (215mm x 330mm) */
+.spd-doc-page-1 {
+    width: 215mm;
+    height: 330mm;
+    min-height: 330mm;
+    max-height: 330mm;
+    padding: 1.2cm 1.8cm 1.2cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 25px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 10pt;
+    line-height: 1.25;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.spd-doc-page-2 {
+    width: 215mm;
+    height: 330mm;
+    min-height: 330mm;
+    max-height: 330mm;
+    padding: 2.8cm 1.8cm 1.4cm 1.8cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 25px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 8.5pt;
+    line-height: 1.2;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.spd-lampiran-notice {
+    text-align: right;
+    font-size: 8pt;
+    font-weight: normal;
+    line-height: 1.2;
+    margin-bottom: 4px;
+}
+
+.spd-kop-container {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: -16px;
+    margin-bottom: 12px;
+}
+
+.spd-kop-left {
+    text-align: center;
+    width: 235px;
+}
+.spd-kop-left img {
+    width: 97px;
+    height: auto;
+    display: block;
+    margin: 0 auto 4px auto;
+}
+.spd-kop-left .instansi-title {
+    font-weight: bold;
+    font-size: 11.5pt;
+    line-height: 1.2;
+}
+
+.spd-kop-right-table {
+    width: 230px;
+    border-collapse: collapse;
+    font-size: 10pt;
+    font-weight: bold;
+    margin-bottom: 2px;
+}
+.spd-kop-right-table td {
+    padding: 1.5px 0;
+    vertical-align: top;
+}
+
+.spd-title-box {
+    text-align: center;
+    font-weight: bold;
+    font-size: 12pt;
+    margin-top: 40px;
+    margin-bottom: 16px;
+    letter-spacing: 0.5px;
+}
+
+.table-spd-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+}
+.table-spd-grid td, .table-spd-grid th {
+    border: 1px solid #000000 !important;
+    padding: 5px 6px;
+    vertical-align: top;
+    word-wrap: break-word;
+}
+.col-spd-no { width: 30px; text-align: center; }
+.col-spd-label { width: 50%; }
+.col-spd-val { width: 50%; }
+.col-spd-tgl-lahir { width: 30%; text-align: center; }
+.col-spd-ket { width: 20%; text-align: center; }
+
+.table-visum-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.2pt;
+}
+.table-visum-grid td {
+    border: 1px solid #000000 !important;
+    padding: 3px 5px;
+    vertical-align: top;
+}
+.visum-subtable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.2pt;
+}
+.visum-subtable td {
+    border: none !important;
+    padding: 1px 0 !important;
+    vertical-align: top;
+}
+.visum-col-label {
+    width: 78px;
+    white-space: nowrap;
+}
+.visum-col-colon {
+    width: 12px;
+    text-align: center;
+}
+.visum-col-kanan-indent {
+    padding-left: 20px !important;
+}
+
+.ttd-title-lg { font-size: 10.5pt; }
+.romawi-title { font-weight: bold; display: inline-block; margin-bottom: 14px; }
+.spd-bottom-barcode { position: absolute; bottom: 0.4cm; right: 0.4cm; width: 85px; height: 85px; }
+
+/* Surat Tugas Styles */
+.kop-center { text-align: center; margin-bottom: 18px; font-family: Arial, sans-serif; }
+.kop-center img { width: 75px; height: auto; display: block; margin: 0 auto 6px auto; }
+.kop-center .instansi-text { font-weight: bold; font-style: italic; font-size: 12pt; }
+.surat-title { text-align: center; font-weight: bold; font-size: 12.5pt; margin-bottom: 2px; }
+.surat-nomor { text-align: center; font-size: 12pt; margin-bottom: 18px; }
+.table-ruler { width: 100%; border-collapse: collapse; font-size: 12pt; line-height: 1.42; }
+.table-ruler td { vertical-align: top; padding: 1.5px 0; }
+.td-label { width: 125px; white-space: nowrap; }
+.td-colon { width: 22px; text-align: center; }
+.td-content { text-align: justify; }
+.ordered-legal { margin: 0; padding-left: 20px; text-align: justify; }
+.ordered-legal li { margin-bottom: 2px; padding-left: 2px; }
+.table-perintah { width: 100%; border-collapse: collapse; font-size: 12pt; line-height: 1.42; }
+.table-perintah td { vertical-align: top; padding: 6px 0; }
+.ttd-container { margin-top: 16px; float: right; width: 280px; text-align: center; font-size: 12pt; line-height: 1.42; }
+.bottom-barcode { position: absolute; bottom: 0.35cm; right: 0.35cm; width: 85px; height: 85px; }
+.lampiran-header-table { width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-bottom: 14px; }
+.lampiran-header-table td { padding: 2px 0; vertical-align: top; }
+.lampiran-doc-title { text-align: center; font-weight: bold; font-size: 11pt; margin: 10px 0 12px 0; line-height: 1.3; }
+.table-lampiran-full { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10.5pt; }
+.table-lampiran-full th { border: 0.75px solid #000000; padding: 8px 6px; background-color: #bfbfbf; text-align: center; font-weight: bold; }
+.table-lampiran-full td { border: 0.75px solid #000000; padding: 8px 8px; height: 54px; }
+.ttd-lampiran-box { margin-top: 20px; float: right; width: 280px; text-align: center; font-size: 11pt; line-height: 1.35; }
+</style>
+
+<!-- Header Judul Menu & Skala Kontrol -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="fw-bold mb-0 text-dark">Generate Dokumen Surat</h4>
+        <small class="text-muted">Pilih jenis surat, centang nomor surat yang ingin digenerate ke format dokumen resmi siap cetak.</small>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-semibold">Zoom Preview:</span>
+        <button class="btn btn-sm btn-white border px-2 py-0" onclick="adjustScale(-0.05)" title="Perkecil"><i class="bi bi-zoom-out"></i></button>
+        <button class="btn btn-sm btn-white border px-2 py-0" onclick="adjustScale(0.05)" title="Perbesar"><i class="bi bi-zoom-in"></i></button>
+        <button class="btn btn-sm btn-light border px-2 py-0 small" onclick="resetScale()">Reset</button>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- PANEL KIRI: Pemilihan Surat & List Item -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body p-3">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-dark">1. Pilih Jenis Surat:</label>
+                    <select class="form-select form-select-sm border-slate-200" id="selectJenisSurat" onchange="changeJenisSurat(this.value)">
+                        <option value="surat_tugas" <%= selectedJenis === 'surat_tugas' ? 'selected' : '' %>>Surat Tugas F4 (Halaman 1 Saja)</option>
+                        <option value="lampiran_st" <%= selectedJenis === 'lampiran_st' ? 'selected' : '' %>>Lampiran Surat Tugas Individu F4</option>
+                        <option value="spd" <%= selectedJenis === 'spd' ? 'selected' : '' %>>SPD (Folio F4)</option>
+                        <option value="bast" <%= selectedJenis === 'bast' ? 'selected' : '' %>>BAST</option>
+                    </select>
+                </div>
+
+                <!-- Opsi Filter Tahun & Pencarian -->
+                <div class="row g-2 mb-2">
+                    <div class="col-5">
+                        <select class="form-select form-select-sm border-slate-200" id="filterTahunSurat" onchange="filterAndSortSuratList()">
+                            <option value="">Semua Tahun</option>
+                            <option value="2026" selected>2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                            <option value="2023">2023</option>
+                        </select>
+                    </div>
+                    <div class="col-7">
+                        <input type="text" class="form-control form-control-sm border-slate-200" id="searchSuratInput" placeholder="Cari nomor / penerima..." onkeyup="filterAndSortSuratList()">
+                    </div>
+                </div>
+
+                <!-- Checkbox Pilih Semua -->
+                <div class="d-flex justify-content-between align-items-center mb-2 bg-light p-2 rounded">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="checkAllGenerate" onchange="toggleSelectAllGenerate(this)">
+                        <label class="form-check-label small fw-bold text-dark" for="checkAllGenerate">Pilih Semua</label>
+                    </div>
+                    <span class="small text-muted"><span id="selectedGenCount">0</span> surat terpilih</span>
+                </div>
+
+                <div class="table-responsive border rounded bg-white" style="max-height: 480px; overflow-y: auto;">
+                    <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.82rem;">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th style="width: 35px;" class="text-center">#</th>
+                                <th>Nomor & Penerima</th>
+                                <th style="width: 85px;" class="text-center">Tgl Surat</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodySuratList">
+                            <% if (suratList.length === 0) { %>
+                                <tr>
+                                    <td colspan="3" class="text-center py-4 text-muted">Belum ada data di database.</td>
+                                </tr>
+                            <% } else { %>
+                                <% suratList.forEach((s, idx) => { 
+                                    const tglStr = s.tanggal_surat || '';
+                                    const tahunStr = tglStr.substring(0, 4);
+                                    const searchText = (s.nomor_surat + ' ' + (s.penerima || '') + ' ' + (s.tujuan || '')).toLowerCase();
+                                %>
+                                    <tr class="surat-row-item" data-id="<%= s.id %>" data-tahun="<%= tahunStr %>" data-search="<%= searchText %>">
+                                        <td class="text-center">
+                                            <input type="checkbox" class="form-check-input gen-item-check" value="<%= s.id %>" data-json='<%- JSON.stringify(s) %>' onchange="updateGeneratePreview()">
+                                        </td>
+                                        <td>
+                                            <div class="font-monospace fw-bold text-primary"><%= s.nomor_surat %></div>
+                                            <div class="text-dark small"><%= s.penerima || '-' %> &bull; <span class="text-muted"><%= s.tujuan || s.maksud_tujuan || '-' %></span></div>
+                                        </td>
+                                        <td class="text-center small text-muted"><%= s.tanggal_surat %></td>
+                                    </tr>
+                                <% }) %>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Tombol Download PDF & Word -->
+                <div class="mt-3 d-flex gap-2">
+                    <button class="btn btn-primary btn-sm fw-bold shadow-sm flex-grow-1" id="btnDownloadPDF" onclick="downloadGeneratedPDF()" disabled>
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF (<span id="btnCount">0</span>)
+                    </button>
+                    <button class="btn btn-success btn-sm fw-bold shadow-sm flex-grow-1" id="btnDownloadWord" onclick="downloadGeneratedWord()" disabled>
+                        <i class="bi bi-file-earmark-word-fill me-1"></i> Download Word (<span id="btnCountWord">0</span>)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL KANAN: Preview Dokumen Presisi -->
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-dark small"><i class="bi bi-file-earmark-richtext me-1"></i> Pratinjau Lembar Kerja:</span>
+            <span class="badge bg-secondary" id="pageIndicatorBadge">0 Lembar Terpilih</span>
+        </div>
+
+        <div class="preview-viewport is-empty" id="previewViewport">
+            <div class="preview-scale-wrapper" id="previewScaleWrapper">
+                <div id="documentRenderArea" style="width: 215mm;">
+                    <div class="text-center text-white-50 py-5">
+                        <i class="bi bi-file-earmark-ruled display-4 d-block mb-3 text-secondary"></i>
+                        <h6 class="fw-semibold text-light mb-1">Belum Ada Dokumen Terpilih</h6>
+                        <p class="small text-white-50 mb-0">Silakan centang satu atau beberapa nomor surat di panel sebelah kiri untuk menampilkan lembar kerja.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentScale = 0.72;
+let selectedJenisSurat = '<%= selectedJenis %>';
+
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const jenisParam = params.get('jenis');
+    if (jenisParam) {
+        selectedJenisSurat = jenisParam;
+        const selectEl = document.getElementById('selectJenisSurat');
+        if (selectEl) selectEl.value = jenisParam;
+    }
+    sortAndFilterRowsInitial();
+});
+
+function sortAndFilterRowsInitial() {
+    const tbody = document.getElementById('tbodySuratList');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('.surat-row-item'));
+    
+    rows.sort((a, b) => {
+        const idA = parseInt(a.getAttribute('data-id')) || 0;
+        const idB = parseInt(b.getAttribute('data-id')) || 0;
+        return idB - idA;
+    });
+
+    rows.forEach(r => tbody.appendChild(r));
+    filterAndSortSuratList();
+}
+
+function filterAndSortSuratList() {
+    const filterTahun = document.getElementById('filterTahunSurat').value;
+    const searchKeyword = document.getElementById('searchSuratInput').value.toLowerCase().trim();
+    const rows = document.querySelectorAll('.surat-row-item');
+
+    rows.forEach(row => {
+        const rowTahun = row.getAttribute('data-tahun');
+        const rowSearch = row.getAttribute('data-search');
+
+        let matchTahun = (!filterTahun || rowTahun === filterTahun);
+        let matchSearch = (!searchKeyword || rowSearch.includes(searchKeyword));
+
+        if (matchTahun && matchSearch) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function adjustScale(delta) {
+    currentScale = Math.min(Math.max(currentScale + delta, 0.5), 1.2);
+    applyScale();
+}
+
+function resetScale() {
+    currentScale = 0.72;
+    applyScale();
+}
+
+function applyScale() {
+    const wrapper = document.getElementById('previewScaleWrapper');
+    const area = document.getElementById('documentRenderArea');
+    wrapper.style.transform = `scale(${currentScale})`;
+    
+    const totalHeight = area.offsetHeight || 0;
+    const scaledHeight = totalHeight * currentScale;
+    const diff = totalHeight - scaledHeight;
+    wrapper.style.marginBottom = totalHeight > 0 ? `-${diff}px` : '0px';
+}
+
+function changeJenisSurat(val) {
+    selectedJenisSurat = val;
+    window.location.href = `/generate?jenis=${val}`;
+}
+
+function toggleSelectAllGenerate(master) {
+    const visibleRows = Array.from(document.querySelectorAll('.surat-row-item')).filter(r => r.style.display !== 'none');
+    visibleRows.forEach(row => {
+        const cb = row.querySelector('.gen-item-check');
+        cb.checked = master.checked;
+    });
+    updateGeneratePreview();
+}
+
+function formatIndoDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+const listPegawaiDB = <%- JSON.stringify(typeof pegawaiList !== 'undefined' ? pegawaiList : []) %>;
+
+function getJabatanPenandatangan(namaTTD) {
+    if (!namaTTD) return 'Plt. Kepala BPS Bangka Tengah';
+    const cleanNama = namaTTD.toLowerCase().trim();
+    
+    if (cleanNama.includes('udur')) {
+        return `a.n. Plt. Kepala BPS Bangka Tengah<br>Kasubbag Umum`;
+    }
+
+    const matched = listPegawaiDB.find(p => {
+        const pNama = (p.nama || '').toLowerCase().trim();
+        return pNama === cleanNama || pNama.includes(cleanNama) || cleanNama.includes(pNama);
+    });
+
+    if (matched && matched.jabatan && matched.jabatan !== '-') {
+        return matched.jabatan.trim();
+    }
+
+    if (cleanNama.includes('sigit')) {
+        return 'Plt. Kepala BPS Bangka Tengah';
+    }
+
+    return 'Kepala BPS Bangka Tengah';
+}
+
+function terbilangAngka(n) {
+    const satuan = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+    n = parseInt(n);
+    if (n < 12) return satuan[n];
+    if (n < 20) return terbilangAngka(n - 10) + " Belas";
+    if (n < 100) return terbilangAngka(Math.floor(n / 10)) + " Puluh " + satuan[n % 10];
+    if (n < 200) return "Seratus " + terbilangAngka(n - 100);
+    if (n < 1000) return terbilangAngka(Math.floor(n / 100)) + " Ratus " + terbilangAngka(n % 100);
+    if (n < 2000) return "Seribu " + terbilangAngka(n - 1000);
+    if (n < 1000000) return terbilangAngka(Math.floor(n / 1000)) + " Ribu " + terbilangAngka(n % 1000);
+    return "";
+}
+
+function formatTerbilangBAST(dateStr) {
+    if (!dateStr) return { hari: 'Selasa', tglTerbilang: 'Tiga Puluh', bulan: 'Juni', tahunTerbilang: 'Dua Ribu Dua Puluh Enam', ddMmYyyy: '30-06-2026' };
+    const d = new Date(dateStr);
+    const hariArr = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const bulanArr = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    
+    const hari = hariArr[d.getDay()];
+    const tglTerbilang = terbilangAngka(d.getDate()).trim();
+    const bulan = bulanArr[d.getMonth()];
+    const tahunTerbilang = terbilangAngka(d.getFullYear()).trim();
+    
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const ddMmYyyy = `${dd}-${mm}-${d.getFullYear()}`;
+
+    return { hari, tglTerbilang, bulan, tahunTerbilang, ddMmYyyy };
+}
+
+function updateGeneratePreview() {
+    const checkedBoxes = Array.from(document.querySelectorAll('.gen-item-check:checked'));
+    const count = checkedBoxes.length;
+    const viewport = document.getElementById('previewViewport');
+    
+    document.getElementById('selectedGenCount').textContent = count;
+    document.getElementById('btnCount').textContent = count;
+    document.getElementById('btnCountWord').textContent = count;
+    
+    const isDisabled = (count === 0);
+    document.getElementById('btnDownloadPDF').disabled = isDisabled;
+    document.getElementById('btnDownloadWord').disabled = isDisabled;
+
+    let namaHalaman = 'Dokumen';
+    if (selectedJenisSurat === 'spd') namaHalaman = 'Formulir SPD + Lembar Visum (2 Halaman)';
+    else if (selectedJenisSurat === 'surat_tugas') namaHalaman = 'Surat Tugas F4 (Halaman 1 Saja)';
+    else if (selectedJenisSurat === 'lampiran_st') namaHalaman = 'Lampiran Surat Tugas Individu F4';
+    else if (selectedJenisSurat === 'bast') namaHalaman = 'Berita Acara Serah Terima (1 Halaman)';
+
+    const totalLembar = (selectedJenisSurat === 'bast' || selectedJenisSurat === 'surat_tugas' || selectedJenisSurat === 'lampiran_st') ? count : (count * 2);
+    document.getElementById('pageIndicatorBadge').textContent = `${totalLembar} Halaman (${count} ${namaHalaman})`;
+
+    const renderArea = document.getElementById('documentRenderArea');
+    if (count === 0) {
+        viewport.classList.add('is-empty');
+        renderArea.innerHTML = `
+            <div class="text-center text-white-50 py-5">
+                <i class="bi bi-file-earmark-ruled display-4 d-block mb-3 text-secondary"></i>
+                <h6 class="fw-semibold text-light mb-1">Belum Ada Dokumen Terpilih</h6>
+                <p class="small text-white-50 mb-0">Silakan centang satu atau beberapa nomor surat di panel sebelah kiri untuk menampilkan lembar kerja.</p>
+            </div>
+        `;
+        applyScale();
+        return;
+    }
+
+    viewport.classList.remove('is-empty');
+    let htmlContent = '';
+
+    checkedBoxes.forEach((cb) => {
+        const data = JSON.parse(cb.getAttribute('data-json'));
+        const formattedDate = formatIndoDate(data.tanggal_surat);
+        const jabatanTTD = getJabatanPenandatangan(data.penandatangan);
+        const namaPPK = data.penandatangan || data.pejabat_ppk || 'Hadi Nur Rahmat, SST';
+
+        if (selectedJenisSurat === 'bast') {
+            const tglObj = formatTerbilangBAST(data.tanggal_surat);
+            let rincianBarang = 'Snack dan Makan Siang';
+            let jumlahBarang = '34 (Tiga Puluh Empat) pax';
+
+            if (data.anggaran_kode && data.anggaran_kode.includes('|')) {
+                const parts = data.anggaran_kode.split('|');
+                rincianBarang = parts[0] || rincianBarang;
+                jumlahBarang = parts[1] || jumlahBarang;
+            }
+
+            htmlContent += `
+            <div class="bast-doc-page pdf-render-page">
+                <div class="kop-bast-header">
+                    <img src="/img/bps.png" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Badan_Pusat_Statistik_Logo.svg/200px-Badan_Pusat_Statistik_Logo.svg.png'">
+                    <div class="kop-bast-text">
+                        <div class="instansi-1">BADAN PUSAT STATISTIK</div>
+                        <div class="instansi-2">KABUPATEN BANGKA TENGAH</div>
+                        <div class="alamat-instansi">Jl. Raya Bay Pass, Kel. Padang Mulia, Kec. Koba, Kabupaten Bangka Tengah</div>
+                    </div>
+                </div>
+                <div class="line-bast-double"></div>
+
+                <div class="bast-title-box">
+                    <div>BERITA ACARA SERAH TERIMA HASIL PEKERJAAN</div>
+                    <div>PEMBELIAN BARANG/JASA</div>
+                    <div>BPS KABUPATEN BANGKA TENGAH</div>
+                    <div class="bast-nomor-box">Nomor : ${data.nomor_surat}</div>
+                </div>
+
+                <div style="text-align: justify; text-indent: 35px; margin-bottom: 8px;">
+                    Pada hari ini <strong>${tglObj.hari}</strong> tanggal <strong>${tglObj.tglTerbilang}</strong> bulan <strong>${tglObj.bulan}</strong> Tahun <strong>${tglObj.tahunTerbilang}</strong> (${tglObj.ddMmYyyy}), bertempat di kantor BPS Kabupaten Bangka Tengah, Jalan Raya Bay Pass, Kelurahan Padang Mulia, Kec. Koba, yang bertanda tangan di bawah ini:
+                </div>
+
+                <table class="table-bast-pihak">
+                    <tr>
+                        <td style="width: 25px;">1.</td>
+                        <td style="width: 140px;">Nama</td>
+                        <td style="width: 15px; text-align: center;">:</td>
+                        <td><strong>${namaPPK}</strong></td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td>Jabatan</td>
+                        <td style="text-align: center;">:</td>
+                        <td>Pejabat pembuat komitmen BPS Kabupaten Bangka Tengah</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td>Alamat Kantor</td>
+                        <td style="text-align: center;">:</td>
+                        <td>Jalan Raya Bay Pass, Kelurahan Padang Mulia, Kec. Koba, Kab. Bangka Tengah</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td colspan="3" style="padding-top: 4px;">yang selanjutnya disebut sebagai <strong>PIHAK PERTAMA</strong>.</td>
+                    </tr>
+                </table>
+
+                <table class="table-bast-pihak" style="margin-top: 6px;">
+                    <tr>
+                        <td style="width: 25px;">2.</td>
+                        <td style="width: 140px;">Nama</td>
+                        <td style="width: 15px; text-align: center;">:</td>
+                        <td><strong>${data.penerima || 'Nama Toko / Penyedia'}</strong></td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td>Alamat</td>
+                        <td style="text-align: center;">:</td>
+                        <td>${data.wilayah_tugas || 'Kec. Sungai Selan, Kabupaten Bangka Tengah'}</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td colspan="3" style="padding-top: 4px;">yang selanjutnya disebut sebagai <strong>PIHAK KEDUA</strong>.</td>
+                    </tr>
+                </table>
+
+                <div style="text-align: justify; margin: 12px 0 8px 0;">
+                    Memperhatikan: Pernyataan Penyelesaian Pekerjaan <strong>${data.tujuan || 'Belanja Bahan berupa Pembelian Konsumsi'}</strong> berupa <strong>${rincianBarang}</strong> sebanyak masing-masing ${jumlahBarang}.
+                </div>
+
+                <div style="margin-bottom: 4px;">Menyatakan bahwa:</div>
+                <ol style="margin: 0; padding-left: 24px; text-align: justify;">
+                    <li style="margin-bottom: 4px;">Pihak Kedua telah menyerahkan barang berupa ${rincianBarang} sebanyak masing-masing ${jumlahBarang} kepada pihak pertama.</li>
+                    <li style="margin-bottom: 4px;">Pihak Pertama menyatakan menerima dengan baik dan lengkap barang yang dibeli dari Pihak Kedua dan telah sesuai dengan permintaan.</li>
+                </ol>
+
+                <div style="text-align: justify; text-indent: 35px; margin-top: 10px; margin-bottom: 25px;">
+                    Demikian Berita Acara Serah Terima Hasil Pekerjaan ini dibuat dengan sebenarnya dan dalam rangkap cukup untuk dipergunakan sebagaimana mestinya.
+                </div>
+
+                <table style="width: 100%; text-align: center; font-size: 11pt; border-collapse: collapse;">
+                    <tr>
+                        <td style="width: 50%; vertical-align: top;">
+                            <div style="font-weight: bold;">PIHAK KEDUA</div>
+                            <div>Penyedia,</div>
+                            <div style="margin-top: 75px; font-weight: bold;">${data.penerima || 'Nama Toko / Penyedia'}</div>
+                        </td>
+                        <td style="width: 50%; vertical-align: top;">
+                            <div style="font-weight: bold;">PIHAK PERTAMA</div>
+                            <div>Pejabat Pembuat Komitmen</div>
+                            <div>BPS Kabupaten Bangka Tengah,</div>
+                            <div style="margin-top: 55px; font-weight: bold;">${namaPPK}</div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            `;
+        } else if (selectedJenisSurat === 'spd') {
+            const formattedTglBerangkat = formatIndoDate(data.tanggal_berangkat || data.tanggal_surat);
+            const formattedTglKembali = formatIndoDate(data.tanggal_kembali || data.tanggal_surat);
+            
+            let displayPangkatGol = data.pangkat_golongan || 'Penata Muda / III.a';
+            displayPangkatGol = displayPangkatGol
+                .replace(/\s*\.\s*(?=[I|V|X])/g, ' / ')
+                .replace(/\s*\/\s*(?=[a-d|A-D])/g, '.')
+                .replace(/\s*\/\s*/g, ' / ');
+
+            let rawJabatan = data.jabatan || 'Statistisi Ahli Pertama';
+            rawJabatan = rawJabatan.replace(/BPS Kabupaten Bangka Tengah/gi, '').trim();
+            const displayJabatan = `${rawJabatan} BPS Kabupaten Bangka Tengah`;
+
+            htmlContent += `
+            <div class="spd-doc-page-1 pdf-render-page">
+                <div class="spd-lampiran-notice">
+                    LAMPIRAN III<br>
+                    PERATURAN DIREKTUR JENDERAL PERBENDAHARAAN<br>
+                    NOMOR PER-22/PB/2013 TENTANG KETENTUAN LEBIH<br>
+                    LANJUT PELAKSANAAN PERJALANAN DINAS DALAM<br>
+                    NEGERI BAGI PEJABAT NEGARA, PEGAWAI NEGERI DAN<br>
+                    PEGAWAI TIDAK TETAP.
+                </div>
+
+                <div class="spd-kop-container">
+                    <div class="spd-kop-left">
+                        <img src="/img/bps.png" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Badan_Pusat_Statistik_Logo.svg/200px-Badan_Pusat_Statistik_Logo.svg.png'">
+                        <div class="instansi-title">
+                            BADAN PUSAT STATISTIK<br>KABUPATEN BANGKA<br>TENGAH
+                        </div>
+                    </div>
+
+                    <table class="spd-kop-right-table">
+                        <tr><td style="width: 80px;">Lembar</td><td style="width: 15px;">:</td><td></td></tr>
+                        <tr><td>Ke</td><td>:</td><td></td></tr>
+                        <tr><td>Kode No.</td><td>:</td><td></td></tr>
+                        <tr><td>Nomor</td><td>:</td><td style="font-size: 11pt;">${data.nomor_surat}</td></tr>
+                    </table>
+                </div>
+
+                <div class="spd-title-box">SURAT PERJALANAN DINAS (SPD)</div>
+
+                <table class="table-spd-grid">
+                    <tr><td class="col-spd-no">1.</td><td class="col-spd-label">Pejabat Pembuat Komitmen</td><td class="col-spd-val" colspan="2">${namaPPK}</td></tr>
+                    <tr><td class="col-spd-no">2.</td><td class="col-spd-label">Nama/NIP Pegawai yang melaksanakan perjalanan dinas</td><td class="col-spd-val" colspan="2">${data.penerima || '-'}<br>NIP. ${data.nip || '-'}</td></tr>
+                    <tr><td class="col-spd-no">3.</td><td class="col-spd-label">a. &nbsp;Pangkat dan Golongan<br>b. &nbsp;Jabatan/Instansi<br>c. &nbsp;Tingkat Biaya Perjalanan Dinas</td><td class="col-spd-val" colspan="2">a. &nbsp;${displayPangkatGol}<br>b. &nbsp;${displayJabatan}<br>c. &nbsp;${data.tingkat_biaya || 'C'}</td></tr>
+                    <tr><td class="col-spd-no">4.</td><td class="col-spd-label">Maksud perjalanan dinas</td><td class="col-spd-val" colspan="2">${data.maksud_tujuan || data.tujuan || '-'}</td></tr>
+                    <tr><td class="col-spd-no">5.</td><td class="col-spd-label">Alat angkutan yang dipergunakan</td><td class="col-spd-val" colspan="2">${data.alat_angkutan || 'Kendaraan Umum'}</td></tr>
+                    <tr><td class="col-spd-no">6.</td><td class="col-spd-label">a. &nbsp;Tempat berangkat<br>b. &nbsp;Tempat tujuan</td><td class="col-spd-val" colspan="2">a. &nbsp;${data.tempat_berangkat || 'Koba'}<br>b. &nbsp;${data.tempat_tujuan || data.wilayah_tugas || 'Kecamatan Sungai Selan'}</td></tr>
+                    <tr><td class="col-spd-no">7.</td><td class="col-spd-label">a. &nbsp;Lamanya perjalanan dinas<br>b. &nbsp;Tanggal berangkat<br>c. &nbsp;Tanggal harus kembali/tiba di tempat baru *)</td><td class="col-spd-val" colspan="2">a. &nbsp;${data.lama_hari || 1} hari<br>b. &nbsp;${formattedTglBerangkat}<br>c. &nbsp;${formattedTglKembali}</td></tr>
+                    <tr><td class="col-spd-no" rowspan="2">8.</td><td class="col-spd-label">Pengikut : &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Nama</td><td class="col-spd-tgl-lahir">Tanggal Lahir</td><td class="col-spd-ket">Keterangan</td></tr>
+                    <tr><td class="col-spd-label">1.<br>2.<br>3.</td><td class="col-spd-tgl-lahir">&nbsp;<br>&nbsp;<br>&nbsp;</td><td class="col-spd-ket">&nbsp;<br>&nbsp;<br>&nbsp;</td></tr>
+                    <tr><td class="col-spd-no">9.</td><td class="col-spd-label">Pembebanan Anggaran<br>a. &nbsp;Instansi<br>b. &nbsp;Akun</td><td class="col-spd-val" colspan="2"><br>a. &nbsp;BPS Kabupaten Bangka Tengah<br>b. &nbsp;${data.anggaran_kode || '2902.BMA.006.530.B.524113'}</td></tr>
+                    <tr><td class="col-spd-no">10.</td><td class="col-spd-label">Keterangan lain-lain</td><td class="col-spd-val" colspan="2">-</td></tr>
+                </table>
+
+                <div style="font-size: 8pt; margin-top: 4px;">*) Coret yang tidak perlu</div>
+
+                <div style="margin-top: 18px; float: right; width: 260px; font-size: 9.5pt; line-height: 1.3;">
+                    <div>Dikeluarkan di &nbsp;: Koba</div>
+                    <div>Tanggal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: ${formattedDate}</div>
+                    <div style="margin-top: 8px; text-align: center;">
+                        <div class="ttd-title-lg">Pejabat Pembuat Komitmen</div>
+                        <div class="ttd-title-lg">BPS Kabupaten Bangka Tengah</div>
+                        <div style="margin-top: 75px; font-weight: bold; text-decoration: underline;" class="ttd-title-lg"><br><br>${namaPPK}</div>
+                        <div>NIP. 198911202013111001</div>
+                    </div>
+                </div>
+
+                <img src="/img/barcode.jpg" class="spd-bottom-barcode" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=BPS_BANGKA_TENGAH'">
+            </div>
+
+            <div class="spd-doc-page-2 pdf-render-page">
+                <table class="table-visum-grid">
+                    <tr>
+                        <td style="width: 50%; height: 31.5px;"><span class="romawi-title">I.</span></td>
+                        <td style="width: 50%; height: 193.5px;" class="visum-col-kanan-indent">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td>${data.tempat_berangkat || 'Koba'}</td></tr>
+                                <tr><td>Ke</td><td class="visum-col-colon">:</td><td>${data.tempat_tujuan || data.wilayah_tugas || 'Kecamatan Sungai Selan'}</td></tr>
+                                <tr><td>Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglBerangkat}</td></tr>
+                            </table>
+                            <div style="text-align: center; margin-top: 8px;">
+                                <div class="ttd-title-lg">Plt. Kepala BPS Bangka Tengah</div>
+                                <div style="margin-top: 70px; font-weight: bold; text-decoration: underline;" class="ttd-title-lg">Ir. Sigit Wibowo., M.M</div>
+                                <div>NIP. 196804301994031002</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 189px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 32px; font-weight: bold;">II.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td>${data.tempat_tujuan || data.wilayah_tugas || 'Kecamatan Sungai Selan'}</td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglBerangkat}</td></tr>
+                            </table>
+                        </td>
+                        <td style="height: 189px;" class="visum-col-kanan-indent">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td>${data.tempat_tujuan || data.wilayah_tugas || 'Kecamatan Sungai Selan'}</td></tr>
+                                <tr><td class="visum-col-label">Ke</td><td class="visum-col-colon">:</td><td>${data.tempat_berangkat || 'Koba'}</td></tr>
+                                <tr><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglKembali}</td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 139.5px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 32px; font-weight: bold;">III.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                        <td style="height: 139.5px;" class="visum-col-kanan-indent">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Ke</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 139.5px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 32px; font-weight: bold;">IV.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                        <td style="height: 139.5px;" class="visum-col-kanan-indent">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Ke</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 193.5px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 32px; font-weight: bold;">V.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td>${data.tempat_berangkat || 'Koba'}</td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglKembali}</td></tr>
+                            </table>
+                            <div style="text-align: center; margin-top: 8px;">
+                                <div class="ttd-title-lg">Pejabat Pembuat Komitmen</div>
+                                <div style="margin-top: 70px; font-weight: bold; text-decoration: underline;" class="ttd-title-lg">${namaPPK}</div>
+                                <div>NIP. 198911202013111001</div>
+                            </div>
+                        </td>
+                        <td style="height: 193.5px;" class="visum-col-kanan-indent">
+                            Telah diperiksa dengan keterangan bahwa perjalanan tersebut atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya.<br>
+                            <div style="text-align: center; margin-top: 8px;">
+                                <div class="ttd-title-lg">Pejabat Pembuat Komitmen</div>
+                                <div style="margin-top: 70px; font-weight: bold; text-decoration: underline;" class="ttd-title-lg">${namaPPK}</div>
+                                <div>NIP. 198911202013111001</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr><td colspan="2" style="height: 31.5px;"><strong>VI. Catatan Lain-lain</strong></td></tr>
+                    <tr><td colspan="2" style="font-size: 8.5pt; text-align: justify; line-height: 1.35;"><strong>VII. PERHATIAN :</strong><br>PPK yang menerbitkan SPD pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan keuangan Negara apabila Negara menderita rugi akibat kesalahan, kelalaian dan kealpaannya.</td></tr>
+                </table>
+            </div>
+            `;
+        } else if (selectedJenisSurat === 'surat_tugas') {
+            const tglKegiatanText = data.tanggal_kegiatan || data.tanggal_surat;
+            const isTerlampir = (data.penerima || '').toLowerCase().includes('terlampir');
+
+            let displayJabatan = 'Terlampir';
+            if (!isTerlampir) {
+                let rawJabatan = data.jabatan_pegawai || 'Statistisi Ahli Pertama';
+                rawJabatan = rawJabatan.replace(/BPS Kabupaten Bangka Tengah/gi, '').trim();
+                displayJabatan = `${rawJabatan}  BPS Kabupaten Bangka Tengah`;
+            }
+
+            const kepadaFormatted = isTerlampir
+                ? `<strong>Terlampir</strong>/ NIP :  Terlampir`
+                : `<strong>${data.penerima || '-'}</strong>/ NIP :  ${data.nip || '-'}`;
+
+            htmlContent += `
+            <div class="doc-page-1 pdf-render-page">
+                <div class="kop-center">
+                    <img src="/img/bps.png" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Badan_Pusat_Statistik_Logo.svg/200px-Badan_Pusat_Statistik_Logo.svg.png'">
+                    <div class="instansi-text">Badan Pusat Statistik Kabupaten Bangka Tengah</div>
+                </div>
+
+                <div class="surat-title">SURAT TUGAS</div>
+                <div class="surat-nomor">Nomor : ${data.nomor_surat}</div>
+
+                <table class="table-ruler" style="margin-bottom: 12px;">
+                    <tr><td class="td-label">Menimbang</td><td class="td-colon">:</td><td class="td-content">Bahwa untuk kepentingan dinas perlu menugaskan Nama  yang tersebut dalam surat tugas ini ;</td></tr>
+                    <tr>
+                        <td class="td-label" style="padding-top: 6px;">Mengingat</td><td class="td-colon" style="padding-top: 6px;">:</td>
+                        <td class="td-content" style="padding-top: 6px;">
+                            <ol class="ordered-legal">
+                                <li>Undang-undang No. 16 tahun 1997 tentang Statistik;</li>
+                                <li>Undang-undang No. 1 tahun 2004 tentang Perbendaharaan Negara;</li>
+                                <li>Peraturan Pemerintah No. 51 Tahun 1999 tentang Penyelenggaraan Statistik;</li>
+                                <li>Peraturan Presiden No. 1 Tahun 2025 tentang Badan Pusat Statistik;</li>
+                                <li>Peraturan Kepala Badan Pusat Statistik No.2 Tahun 2025 tentang Organisasi dan Tata Kerja Badan Pusat Statistik;</li>
+                                <li>Peraturan Badan Pusat Statistik No. 3 Tahun 2026 Tentang Organisasi dan Tata Kerja Badan Pusat Statistik Provinsi dan Badan Pusat Statistik Kabupaten/Kota.</li>
+                            </ol>
+                        </td>
+                    </tr>
+                </table>
+
+                <div style="text-align: center; font-weight: bold; margin: 22px 0 16px 0;">Memberi Perintah :</div>
+
+                <table class="table-perintah" style="margin-bottom: 16px;">
+                    <tr><td class="td-label">Kepada</td><td class="td-colon">:</td><td class="td-content">${kepadaFormatted}</td></tr>
+                    <tr><td class="td-label">Jabatan</td><td class="td-colon">:</td><td class="td-content">${displayJabatan}</td></tr>
+                    <tr><td class="td-label">Tujuan Tugas</td><td class="td-colon">:</td><td class="td-content">${data.tujuan || '-'} di ${data.wilayah_tugas || 'Koba, Namang, Simpang Katis'}</td></tr>
+                    <tr><td class="td-label">Jangka Waktu</td><td class="td-colon">:</td><td class="td-content">${tglKegiatanText}</td></tr>
+                    <tr><td class="td-label">Pembebanan</td><td class="td-colon">:</td><td class="td-content">${data.anggaran_kode || '2904.BMA.006.005.A.524113'}</td></tr>
+                </table>
+
+                <div style="width: 100%; margin-top: 16px; display: flex; justify-content: flex-end;">
+                    <div class="ttd-container">
+                        <div>Koba, ${formattedDate}</div>
+                        <div style="margin-bottom: 38px; line-height: 1.42;">${jabatanTTD}</div>
+                        <div style="font-weight: bold;"><br><br><br><br>${data.penandatangan || 'Ir. Sigit Wibowo M.M.'}</div>
+                    </div>
+                </div>
+
+                <img src="/img/barcode.jpg" class="bottom-barcode" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=BPS_BANGKA_TENGAH'">
+            </div>
+            `;
+        } else if (selectedJenisSurat === 'lampiran_st') {
+            htmlContent += `
+            <div class="doc-page-2 pdf-render-page">
+                <table class="lampiran-header-table" style="margin-bottom: 17px;">
+                    <tr><td style="width: 200px;">Lampiran Surat Tugas Nomor</td><td style="width: 15px; text-align: center;">:</td><td>${data.nomor_surat}</td></tr>
+                    <tr><td>Tanggal</td><td style="text-align: center;">:</td><td>${formattedDate}</td></tr>
+                </table>
+
+                <div class="lampiran-doc-title" style="margin: 14px 0 16px 0;">
+                    Daftar Kunjungan Pemeriksaan Lapangan ${(data.tujuan || '').replace(/^Pemeriksaan Lapangan\s*/i, '')} di ${(data.wilayah_tugas || 'Kecamatan Koba')}
+                </div>
+
+                <table class="table-lampiran-full">
+                    <thead><tr><th style="width: 32%;">Responden</th><th style="width: 25%;">Tanggal Kunjungan</th><th style="width: 43%;">Tanda Tangan<br>Responden</th></tr></thead>
+                    <tbody>
+                        ${Array.from({length: 12}).map(() => `<tr><td></td><td></td><td></td></tr>`).join('')}
+                    </tbody>
+                </table>
+
+                <div style="width: 100%; margin-top: 20px; display: flex; justify-content: flex-end;">
+                    <div class="ttd-lampiran-box" style="margin-bottom: 0;">
+                        <div>Mengetahui,</div>
+                        <div style="margin-bottom: 93px; line-height: 1.25;">${jabatanTTD}</div>
+                        <div style="font-weight: bold;">${data.penandatangan || 'Ir. Sigit Wibowo M.M.'}</div>
+                    </div>
+                </div>
+            </div>
+            `;
+        }
+    });
+
+    renderArea.innerHTML = htmlContent;
+    setTimeout(applyScale, 50);
+}
+
+// Ekspor ke PDF (Ukuran F4 untuk SPD & Surat Tugas, A4 untuk BAST)
+async function downloadGeneratedPDF() {
+    const checkedBoxes = Array.from(document.querySelectorAll('.gen-item-check:checked'));
+    const ids = checkedBoxes.map(cb => parseInt(cb.value));
+    if (ids.length === 0) return;
+
+    const pages = document.querySelectorAll('.pdf-render-page');
+    if (pages.length === 0) return;
+
+    const btn = document.getElementById('btnDownloadPDF');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunduh PDF...';
+
+    const isF4 = (selectedJenisSurat === 'spd' || selectedJenisSurat === 'surat_tugas' || selectedJenisSurat === 'lampiran_st');
+    const docWidth = isF4 ? 215 : 210;
+    const docHeight = isF4 ? 330 : 297;
+
+    const isolateContainer = document.createElement('div');
+    isolateContainer.style.position = 'fixed';
+    isolateContainer.style.left = '-9999px';
+    isolateContainer.style.top = '0';
+    isolateContainer.style.width = `${docWidth}mm`;
+    isolateContainer.style.backgroundColor = '#ffffff';
+    isolateContainer.style.zIndex = '-9999';
+    document.body.appendChild(isolateContainer);
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'mm',
+            format: isF4 ? [215, 330] : 'a4',
+            compress: true
+        });
+
+        for (let i = 0; i < pages.length; i++) {
+            const clone = pages[i].cloneNode(true);
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.transform = 'none';
+            isolateContainer.innerHTML = '';
+            isolateContainer.appendChild(clone);
+
+            const canvas = await html2canvas(clone, {
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff',
+                windowWidth: 1200
+            });
+            
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            
+            if (i > 0) {
+                pdf.addPage(isF4 ? [215, 330] : 'a4', 'portrait');
+            }
+            pdf.addImage(imgData, 'JPEG', 0, 0, docWidth, docHeight, undefined, 'FAST');
+        }
+
+        let fileNamePrefix = 'Surat_Tugas_F4_Batch';
+        if (selectedJenisSurat === 'spd') fileNamePrefix = 'SPD_Folio_Batch';
+        else if (selectedJenisSurat === 'bast') fileNamePrefix = 'BAST_A4_Batch';
+        else if (selectedJenisSurat === 'lampiran_st') fileNamePrefix = 'Lampiran_Surat_Tugas_F4_Batch';
+
+        pdf.save(`${fileNamePrefix}_${Date.now()}.pdf`);
+
+        await fetch('/generate/save-history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids })
+        });
+
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF (${ids.length})`;
+    } catch(e) {
+        alert('Gagal mendownload PDF: ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF (${ids.length})`;
+    } finally {
+        document.body.removeChild(isolateContainer);
+    }
+}
+
+// Ekspor ke Format Word (.docx)
+function downloadGeneratedWord() {
+    const renderArea = document.getElementById('documentRenderArea');
+    if (!renderArea || renderArea.innerHTML.trim() === '') return;
+
+    const btn = document.getElementById('btnDownloadWord');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunduh Word...';
+
+    try {
+        const contentHTML = renderArea.innerHTML;
+        const converted = htmlDocx.asBlob(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Dokumen</title></head><body>${contentHTML}</body></html>`);
+        
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(converted);
+        link.download = `Dokumen_${selectedJenisSurat}_${Date.now()}.docx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-file-earmark-word-fill me-1"></i> Download Word`;
+    } catch(e) {
+        alert('Gagal mendownload Word: ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = `<i class="bi bi-file-earmark-word-fill me-1"></i> Download Word`;
+    }
+}
+</script>
+
+<%- include('footer') %>

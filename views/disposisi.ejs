@@ -1,0 +1,281 @@
+<%- include('header') %>
+
+<div class="main-content p-4">
+    <!-- Header Halaman -->
+    <div class="mb-4">
+        <h4 class="fw-bold text-dark mb-1">Disposisi & Pengiriman Surat</h4>
+        <p class="text-muted small mb-0">Kirim lembar disposisi dan naskah surat ke Satuan Kerja BPS Se-Kepulauan Bangka Belitung.</p>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+        <form action="/disposisi/kirim" method="POST" enctype="multipart/form-data" onsubmit="handleDisposisiSubmit(this)">
+            
+            <div class="row g-3 mb-3">
+                <!-- Input Nomor Surat + Tombol Cek + Pilihan Surat Keluar Terbaru -->
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold text-dark">Nomor Surat / Rujukan <span class="text-danger">*</span></label>
+                    <div class="input-group input-group-sm mb-1">
+                        <input type="text" name="nomor_surat" id="inputNomorSuratDisposisi" class="form-control" placeholder="Ketik atau paste nomor surat..." required>
+                        <button class="btn btn-primary fw-semibold px-3" type="button" id="btnCekNomorSurat">
+                            <i class="bi bi-search me-1"></i> Cek
+                        </button>
+                    </div>
+                    
+                    <!-- Dropdown / List Surat Keluar Terbaru -->
+                    <div>
+                        <select id="select10SuratTerbaru" class="form-select form-select-xs text-dark bg-light mb-1" style="font-size: 0.78rem; display: none;">
+                            <option value="">-- Pilih dari Daftar Surat Keluar (Surtug, SPD, SK, dll) --</option>
+                            <% if (typeof suratKeluarTerbaru !== 'undefined' && suratKeluarTerbaru.length > 0) { %>
+                                <% suratKeluarTerbaru.forEach(sk => { %>
+                                    <option value="<%= sk.nomor_surat %>" data-perihal="<%= sk.perihal || '' %>" data-tanggal="<%= sk.tanggal_surat || '' %>">
+                                        [<%= sk.jenis_surat ? sk.jenis_surat.toUpperCase() : 'SURAT' %>] <%= sk.nomor_surat %> (<%= sk.perihal ? sk.perihal.substring(0, 45) : '-' %>)
+                                    </option>
+                                <% }) %>
+                            <% } %>
+                        </select>
+                        <button type="button" class="btn btn-link btn-xs p-0 text-primary" style="font-size: 0.75rem;" id="btnToggleDropdownSurat">
+                            <i class="bi bi-list-nested me-1"></i> Pilih dari daftar surat keluar terbaru
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Perihal / Tentang Surat & Tanggal Surat -->
+                <div class="col-md-6">
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-dark">Perihal / Tentang Surat <span class="text-danger">*</span></label>
+                            <input type="text" name="perihal_disposisi" id="inputPerihalDisposisi" class="form-control form-control-sm" placeholder="Ringkasan perihal naskah..." required>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <label class="form-label small fw-bold text-dark">Tanggal Surat</label>
+                            <input type="date" name="tanggal_surat_rujukan" id="inputTanggalSuratDisposisi" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pilihan Tujuan Satker Se-Babel dengan Fitur Search & Kotak Wadah Tetap Ada -->
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label small fw-bold text-dark mb-0">Pilih Tujuan Satker BPS Se-Babel:</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="checkSemuaSatker" name="tujuan_surat_satker" value="semua">
+                        <label class="form-check-label small fw-bold text-primary" for="checkSemuaSatker" style="cursor: pointer;">Pilih Semua Satker Se-Babel</label>
+                    </div>
+                </div>
+
+                <!-- Input Search Satker -->
+                <div class="mb-2">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="searchSatkerInput" class="form-control" placeholder="Cari nama satuan kerja...">
+                    </div>
+                </div>
+
+                <!-- Container Grid Satker dengan Wadah Tetap -->
+                <div class="row g-2 border rounded-3 p-3 bg-light" id="containerSatkerList" style="max-height: 230px; overflow-y: auto;">
+                    <% 
+                        const listSatkerData = (typeof satkerList !== 'undefined') ? satkerList : [];
+                    %>
+                    <% listSatkerData.forEach(sat => { %>
+                        <div class="col-md-6 satker-card-item" data-nama="<%= sat.nama.toLowerCase() %>" data-email="<%= sat.email.toLowerCase() %>">
+                            <div class="form-check bg-white border rounded-2 p-2 shadow-xs h-100 d-flex align-items-center">
+                                <input class="form-check-input checkbox-satker-item ms-1" type="checkbox" name="tujuan_email" value="<%= sat.email %>" id="satker_<%= sat.kode %>">
+                                <label class="form-check-label small fw-semibold text-dark ms-2 text-truncate" for="satker_<%= sat.kode %>" style="cursor: pointer;">
+                                    <%= sat.nama %> <span class="text-muted font-monospace" style="font-size: 0.72rem;">(<%= sat.email %>)</span>
+                                </label>
+                            </div>
+                        </div>
+                    <% }) %>
+                    <!-- Pesan Tidak Ditemukan -->
+                    <div id="satkerNotFoundMsg" class="col-12 text-center text-muted py-3" style="display: none;">
+                        <i class="bi bi-exclamation-circle me-1"></i> Satuan kerja tidak ditemukan.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Instruksi / Catatan Disposisi -->
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-dark">Instruksi / Catatan Disposisi <span class="text-danger">*</span></label>
+                <textarea name="instruksi" class="form-control form-control-sm" rows="3" placeholder="Tuliskan instruksi pimpinan atau catatan disposisi..." required></textarea>
+            </div>
+
+            <!-- Lampiran Berkas -->
+            <div class="mb-4">
+                <label class="form-label small fw-bold text-dark">Lampiran Berkas / Naskah Surat (Opsional)</label>
+                <input type="file" name="lampiran_disposisi" class="form-control form-control-sm" multiple>
+                <small class="text-muted" style="font-size: 0.75rem;">Bisa melampirkan lebih dari 1 berkas naskah surat (PDF, Word, Gambar, dll).</small>
+            </div>
+
+            <!-- Tombol Kirim -->
+            <div class="text-end">
+                <button type="submit" class="btn btn-primary btn-sm fw-bold px-4 py-2 shadow-sm" id="btnKirimDisposisi">
+                    <i class="bi bi-send-fill me-1"></i> Kirim Disposisi Email
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL POPUP SUKSES DI TENGAH LAYAR (BERDURASI 3 DETIK) -->
+<div class="modal fade" id="modalSuccessPopup" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 340px;">
+        <div class="modal-content border-0 shadow rounded-4 text-center p-4">
+            <div class="mb-3">
+                <div class="rounded-circle bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center" style="width: 65px; height: 65px;">
+                    <i class="bi bi-check-lg display-5 fw-bold"></i>
+                </div>
+            </div>
+            <h5 class="fw-bold text-dark mb-1">Berhasil Terkirim!</h5>
+            <p class="text-muted small mb-0" id="successPopupText"><%= alert || 'Disposisi surat berhasil diproses dan dikirim.' %></p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Tombol Cek Nomor Surat Keluar via AJAX API
+    const btnCek = document.getElementById('btnCekNomorSurat');
+    if (btnCek) {
+        btnCek.addEventListener('click', async () => {
+            const val = document.getElementById('inputNomorSuratDisposisi').value.trim();
+            const inputPerihal = document.getElementById('inputPerihalDisposisi');
+            const inputTanggal = document.getElementById('inputTanggalSuratDisposisi');
+
+            if (!val) {
+                alert('Silakan masukkan atau ketik nomor surat terlebih dahulu.');
+                return;
+            }
+
+            try {
+                btnCek.disabled = true;
+                btnCek.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                const res = await fetch(`/api/cek-detail-surat?nomor=${encodeURIComponent(val)}`);
+                const data = await res.json();
+
+                if (data.found) {
+                    if (data.perihal) inputPerihal.value = data.perihal;
+                    if (data.tanggal) {
+                        inputTanggal.value = data.tanggal.split('T')[0];
+                    }
+                    alert('Berhasil! Perihal dan tanggal surat keluar ditemukan.');
+                } else {
+                    alert('Nomor surat keluar tidak ditemukan dalam database.');
+                }
+            } catch (e) {
+                alert('Terjadi kendala saat memeriksa nomor surat.');
+            } finally {
+                btnCek.disabled = false;
+                btnCek.innerHTML = '<i class="bi bi-search me-1"></i> Cek';
+            }
+        });
+    }
+
+    // 2. Toggle Dropdown Surat Keluar Terbaru
+    const btnToggle = document.getElementById('btnToggleDropdownSurat');
+    const selectSurat = document.getElementById('select10SuratTerbaru');
+    if (btnToggle && selectSurat) {
+        btnToggle.addEventListener('click', () => {
+            if (selectSurat.style.display === 'none' || selectSurat.style.display === '') {
+                selectSurat.style.display = 'block';
+                btnToggle.innerHTML = '<i class="bi bi-x-circle me-1"></i> Sembunyikan daftar surat';
+            } else {
+                selectSurat.style.display = 'none';
+                btnToggle.innerHTML = '<i class="bi bi-list-nested me-1"></i> Pilih dari daftar surat keluar terbaru';
+            }
+        });
+
+        selectSurat.addEventListener('change', () => {
+            const opt = selectSurat.options[selectSurat.selectedIndex];
+            const nomorVal = selectSurat.value;
+            const perihalVal = opt.getAttribute('data-perihal') || '';
+            const tanggalVal = opt.getAttribute('data-tanggal') || '';
+
+            if (nomorVal) {
+                document.getElementById('inputNomorSuratDisposisi').value = nomorVal;
+                if (perihalVal && perihalVal !== '-') document.getElementById('inputPerihalDisposisi').value = perihalVal;
+                if (tanggalVal) {
+                    document.getElementById('inputTanggalSuratDisposisi').value = tanggalVal.split('T')[0];
+                }
+                selectSurat.style.display = 'none';
+                btnToggle.innerHTML = '<i class="bi bi-list-nested me-1"></i> Pilih dari daftar surat keluar terbaru';
+            }
+        });
+    }
+
+    // 3. Search Satker
+    const searchSatker = document.getElementById('searchSatkerInput');
+    if (searchSatker) {
+        searchSatker.addEventListener('keyup', () => {
+            const q = searchSatker.value.toLowerCase();
+            const items = document.querySelectorAll('.satker-card-item');
+            let visibleCount = 0;
+
+            items.forEach(item => {
+                const nama = item.getAttribute('data-nama');
+                const email = item.getAttribute('data-email');
+                if (nama.includes(q) || email.includes(q)) {
+                    item.style.display = '';
+                    visibleCount++;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+
+            const notFoundMsg = document.getElementById('satkerNotFoundMsg');
+            notFoundMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
+        });
+    }
+
+    // 4. Checkbox Satker Urut Ke Atas & Pilih Semua
+    const checkSemua = document.getElementById('checkSemuaSatker');
+    if (checkSemua) {
+        checkSemua.addEventListener('change', () => {
+            document.querySelectorAll('.checkbox-satker-item').forEach(cb => {
+                cb.checked = checkSemua.checked;
+            });
+            urutkanSatkerKeAtas();
+        });
+    }
+
+    document.querySelectorAll('.checkbox-satker-item').forEach(cb => {
+        cb.addEventListener('change', urutkanSatkerKeAtas);
+    });
+
+    // 5. Modal Pop-up Sukses Tengah Layar (3 Detik)
+    const alertMsg = "<%= alert || '' %>";
+    if (alertMsg && alertMsg.trim() !== '') {
+        const successModal = new bootstrap.Modal(document.getElementById('modalSuccessPopup'));
+        successModal.show();
+        
+        setTimeout(() => {
+            successModal.hide();
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }, 3000);
+    }
+});
+
+function urutkanSatkerKeAtas() {
+    const container = document.getElementById('containerSatkerList');
+    const items = Array.from(container.querySelectorAll('.satker-card-item'));
+    const notFoundMsg = document.getElementById('satkerNotFoundMsg');
+
+    items.sort((a, b) => {
+        const checkedA = a.querySelector('.checkbox-satker-item').checked ? 1 : 0;
+        const checkedB = b.querySelector('.checkbox-satker-item').checked ? 1 : 0;
+        return checkedB - checkedA;
+    });
+
+    items.forEach(it => container.insertBefore(it, notFoundMsg));
+}
+
+function handleDisposisiSubmit(form) {
+    const btn = document.getElementById('btnKirimDisposisi');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengirim Disposisi...';
+    }
+}
+</script>
+
+<%- include('footer') %>

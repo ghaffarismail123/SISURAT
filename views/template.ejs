@@ -1,0 +1,220 @@
+<%- include('header') %>
+
+<!-- Header Judul & Tombol Aksi -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0 text-dark">Template Dokumen</h3>
+        <small class="text-muted">Total: <strong><%= templates.length %></strong> template terdaftar (<span id="countFiltered"><%= templates.length %></span> tampil)</small>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary btn-sm shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalTambahTemplate">
+            <i class="bi bi-plus-lg me-1"></i> Tambah Template
+        </button>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-body p-0">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light rounded-top">
+            <span class="small fw-bold text-secondary text-uppercase">Daftar Dokumen Master</span>
+            <div style="width: 260px;">
+                <input type="text" id="searchTemplateInput" class="form-control form-control-sm" placeholder="Cari judul template..." onkeyup="filterTemplateTable()">
+            </div>
+        </div>
+        <div class="table-responsive" style="max-height: 650px; overflow-y: auto;">
+            <table class="table table-hover align-middle mb-0" id="tableTemplate">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th style="width: 55px;" class="text-center">No</th>
+                        <th>Judul Template</th>
+                        <th style="width: 140px;" class="text-center">Tanggal</th>
+                        <th style="width: 130px;" class="text-center">Lampiran</th>
+                        <th style="width: 110px;" class="text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyTemplate">
+                    <% if (templates.length === 0) { %>
+                        <tr id="emptyRow">
+                            <td colspan="5" class="text-center text-muted py-5">
+                                <i class="bi bi-folder2-open display-6 d-block mb-2 text-secondary opacity-50"></i>
+                                Belum ada template dokumen yang diunggah.
+                            </td>
+                        </tr>
+                    <% } else { %>
+                        <% templates.forEach((t, idx) => { 
+                            let fileList = [];
+                            try { fileList = JSON.parse(t.files_json || '[]'); } catch(e) { fileList = []; }
+                        %>
+                            <tr class="row-data-template">
+                                <td class="text-center fw-semibold text-muted col-no"><%= idx + 1 %></td>
+                                <td class="col-judul">
+                                    <div class="fw-bold text-dark"><%= t.judul %></div>
+                                    <small class="text-muted" style="font-size: 0.75rem;"><%= fileList.length > 0 ? fileList.length : (t.file_count || 1) %> berkas terlampir</small>
+                                </td>
+                                <td class="text-center small text-muted font-monospace col-tanggal"><%= t.tanggal_upload || '-' %></td>
+                                <td class="text-center">
+                                    <span class="badge bg-light text-primary border px-2 py-1" style="font-size: 0.75rem;">
+                                        <i class="bi bi-paperclip me-1"></i><%= fileList.length > 0 ? fileList.length : (t.file_count || 1) %> Berkas
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                        <% if (fileList.length > 1) { %>
+                                            <!-- Jika file lebih dari 1, sediakan tombol dropdown atau download multi -->
+                                            <div class="dropdown">
+                                                <button class="btn btn-sm btn-outline-success py-0 px-1 border-0 dropdown-toggle" data-bs-toggle="dropdown" title="Unduh Berkas">
+                                                    <i class="bi bi-download fs-6"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end shadow-sm small py-1">
+                                                    <% fileList.forEach((f, fIdx) => { %>
+                                                        <li><a class="dropdown-item py-1" href="/template/download-file/<%= t.id %>/<%= fIdx %>"><i class="bi bi-file-earmark me-2 text-muted"></i><%= f.name %></a></li>
+                                                    <% }) %>
+                                                </ul>
+                                            </div>
+                                        <% } else { %>
+                                            <a href="/template/download/<%= t.id %>" class="btn btn-sm btn-outline-success py-0 px-1 border-0" title="Unduh File">
+                                                <i class="bi bi-download fs-6"></i>
+                                            </a>
+                                        <% } %>
+                                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 border-0" onclick='konfirmasiHapusTemplate(<%= t.id %>, <%- JSON.stringify(t.judul) %>)' title="Hapus">
+                                            <i class="bi bi-trash fs-6"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL POPUP KONFIRMASI HAPUS TEMPLATE -->
+<div class="modal fade" id="modalConfirmDeleteTemplate" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-trash3-fill text-danger display-5 d-block mb-3 opacity-75"></i>
+                <p class="mb-1 fw-semibold text-dark fs-6" id="deletePromptTitle">Hapus Template Dokumen?</p>
+                <p class="text-muted small mb-0">File template ini akan dihapus permanen dari sistem.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center gap-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger btn-sm px-4 fw-bold shadow-sm" id="btnExecuteDeleteTemplate">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ALERT MESSAGE -->
+<div class="modal fade" id="modalAlertMessage" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 360px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-0 py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark"><i class="bi bi-info-circle-fill text-primary me-2"></i>Pemberitahuan</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <p class="mb-0 fw-semibold text-secondary"><%= alert || '' %></p>
+            </div>
+            <div class="modal-footer border-0 py-2 justify-content-center">
+                <button type="button" class="btn btn-primary btn-sm px-4 fw-bold" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH TEMPLATE -->
+<div class="modal fade" id="modalTambahTemplate" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form action="/template/add" method="POST" enctype="multipart/form-data" onsubmit="handleSubmitTemplate(this)">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-file-earmark-plus me-1"></i> Unggah Template Baru</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Judul / Nama Template <span class="text-danger">*</span></label>
+                        <input type="text" name="judul" class="form-control form-control-sm" placeholder="Contoh: Format Blanko Surat Keputusan (SK)" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Unggah Berkas Template (Bisa Multi-file):</label>
+                        <input type="file" name="template_files" class="form-control form-control-sm" multiple required>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">Format bebas: Word, Excel, ZIP, RAR, PDF, dll. (bisa pilih lebih dari 1 file sekaligus).</small>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-4" id="btnSubmitUploadTemplate">Unggah & Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let targetDeleteTemplateId = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const alertMsg = "<%= alert || '' %>";
+    if (alertMsg && alertMsg.trim() !== '') {
+        const modalAlert = new bootstrap.Modal(document.getElementById('modalAlertMessage'));
+        modalAlert.show();
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+});
+
+function konfirmasiHapusTemplate(id, judul) {
+    targetDeleteTemplateId = id;
+    document.getElementById('deletePromptTitle').textContent = `Hapus template "${judul}"?`;
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteTemplate')).show();
+}
+
+document.getElementById('btnExecuteDeleteTemplate').addEventListener('click', () => {
+    if (!targetDeleteTemplateId) return;
+
+    const btn = document.getElementById('btnExecuteDeleteTemplate');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/template/delete/${targetDeleteTemplateId}`;
+    document.body.appendChild(form);
+    form.submit();
+});
+
+function handleSubmitTemplate(form) {
+    const btn = document.getElementById('btnSubmitUploadTemplate');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunggah...';
+    }
+}
+
+function filterTemplateTable() {
+    const query = document.getElementById('searchTemplateInput').value.toLowerCase();
+    const rows = document.querySelectorAll('.row-data-template');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const title = row.querySelector('.col-judul').textContent.toLowerCase();
+        if (title.includes(query)) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    document.getElementById('countFiltered').textContent = visibleCount;
+}
+</script>
+
+<%- include('footer') %>

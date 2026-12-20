@@ -1,0 +1,1331 @@
+<%- include('header') %>
+
+<!-- Library html2canvas & jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<%
+    const safeSpdList = (typeof spdList !== 'undefined' && Array.isArray(spdList)) ? spdList : [];
+    const safePegawaiList = (typeof pegawaiList !== 'undefined' && Array.isArray(pegawaiList)) ? pegawaiList : [];
+    const safeSuratTugasList = (typeof suratTugasList !== 'undefined' && Array.isArray(suratTugasList)) ? suratTugasList : [];
+%>
+
+<style>
+.spd-doc-page-1 {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    padding: 1.2cm 1.45cm 1.4cm 1.45cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 20px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 10pt;
+    line-height: 1.25;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.spd-doc-page-2 {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    padding: 1.1cm 1.45cm 1.4cm 1.45cm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    margin: 0 auto 20px auto;
+    font-family: Arial, sans-serif;
+    color: #000000;
+    font-size: 8.5pt;
+    line-height: 1.2;
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-align: left;
+}
+
+.spd-lampiran-notice {
+    text-align: right;
+    font-size: 7.5pt;
+    font-weight: bold;
+    line-height: 1.2;
+    margin-bottom: 10px;
+}
+
+.spd-kop-container {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.spd-kop-left {
+    text-align: center;
+    width: 200px;
+}
+.spd-kop-left img {
+    width: 68px;
+    height: auto;
+    display: block;
+    margin: 0 auto 4px auto;
+}
+.spd-kop-left .instansi-title {
+    font-weight: bold;
+    font-size: 9pt;
+    line-height: 1.2;
+}
+
+.spd-kop-right-table {
+    width: 220px;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    margin-top: 15px;
+}
+.spd-kop-right-table td {
+    padding: 1px 0;
+    vertical-align: top;
+}
+
+.spd-title-box {
+    text-align: center;
+    font-weight: bold;
+    font-size: 11pt;
+    margin: 4px 0 10px 0;
+    text-decoration: underline;
+    letter-spacing: 0.5px;
+}
+
+.table-spd-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+}
+.table-spd-grid td {
+    border: 0.75px solid #000000;
+    padding: 4px 6px;
+    vertical-align: top;
+}
+
+.table-visum-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 6.5pt;
+}
+.table-visum-grid td {
+    border: 0.75px solid #000000;
+    padding: 2px 4px;
+    vertical-align: top;
+}
+.visum-subtable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 6.5pt;
+}
+.visum-subtable td {
+    border: none !important;
+    padding: 1px 0 !important;
+    vertical-align: top;
+}
+.visum-col-label {
+    width: 78px;
+    white-space: nowrap;
+}
+.visum-col-colon {
+    width: 12px;
+    text-align: center;
+}
+
+.spd-bottom-barcode {
+    position: absolute;
+    bottom: 0.35cm;
+    right: 0.35cm;
+    width: 75px;
+    height: 75px;
+}
+</style>
+
+<!-- Header Judul & Toolbar Atas -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0 text-dark">SURAT PERJALANAN DINAS (SPD)</h3>
+        <small class="text-muted">Total terbit: <strong><%= safeSpdList.length %></strong> SPD (<span id="countFiltered"><%= safeSpdList.length %></span> tampil)</small>
+    </div>
+    
+    <!-- Toolbar Aksi -->
+    <div class="d-flex align-items-center gap-2">
+        <div id="normalActionGroup" class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3" onclick="enableSelectMode()">
+                <i class="bi bi-check2-square me-1"></i> Pilih Data
+            </button>
+            <button class="btn btn-outline-success btn-sm shadow-sm fw-semibold px-3" onclick="exportSPDExcel()">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </button>
+            <button class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalImportSPD">
+                <i class="bi bi-upload me-1"></i> Import Excel
+            </button>
+            <button class="btn btn-primary btn-sm shadow-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalTambahSPD" onclick="renderDynamicInputRowsSPD()">
+                <i class="bi bi-plus-lg me-1"></i> Tambah +
+            </button>
+        </div>
+
+        <div id="selectActionGroup" class="d-none align-items-center gap-2">
+            <button class="btn btn-light border btn-sm shadow-sm fw-semibold" onclick="toggleSelectAllBtn()">
+                <i class="bi bi-check-all me-1"></i> <span id="selectAllBtnText">Pilih Semua</span>
+            </button>
+            <button id="btnDeleteSelected" class="btn btn-danger btn-sm shadow-sm fw-semibold" onclick="openConfirmDeleteModal()" disabled>
+                <i class="bi bi-trash me-1"></i> Hapus (<span id="selectedCountText">0</span>)
+            </button>
+            <button class="btn btn-outline-secondary btn-sm shadow-sm" onclick="disableSelectMode()">
+                Batal
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Toolbar Filter Kategori, Bulan, Tahun & Search -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="small text-muted fw-semibold">Filter Kategori:</span>
+        <select id="filterKategori" class="form-select form-select-sm border-slate-200 shadow-sm" style="width: 140px;" onchange="filterTableSPD()">
+            <option value="" selected>Semua Kategori</option>
+            <option value="Organik">Organik</option>
+            <option value="Mitra">Mitra</option>
+        </select>
+
+        <span class="small text-muted fw-semibold ms-2">Bulan:</span>
+        <select id="filterBulan" class="form-select form-select-sm border-slate-200 shadow-sm" style="width: 130px;" onchange="filterTableSPD()">
+            <option value="" selected>Semua Bulan</option>
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+        </select>
+
+        <span class="small text-muted fw-semibold ms-2">Tahun:</span>
+        <select id="filterTahun" class="form-select form-select-sm border-slate-200 shadow-sm" style="width: 110px;" onchange="filterTableSPD()">
+            <option value="" selected>Semua</option>
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+        </select>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted fw-semibold">Cari:</span>
+        <div style="width: 220px;">
+            <input type="text" id="searchSPDInput" class="form-control form-control-sm border-slate-200 shadow-sm" placeholder="Cari di semua kolom..." onkeyup="filterTableSPD()">
+        </div>
+    </div>
+</div>
+
+<!-- Container Tabel SPD -->
+<div class="table-container-card">
+    <div class="table-responsive" style="max-height: 680px; overflow-x: hidden;">
+        <table class="table table-emonev mb-0 align-middle table-hover w-100" id="tableSPD" style="font-size: 0.81rem; table-layout: fixed;">
+            <thead class="sticky-top">
+                <tr>
+                    <th class="th-select-col d-none text-center" style="width: 3%; padding: 0.45rem 0.2rem;">
+                        <input type="checkbox" class="form-check-input" id="checkAllMaster" onchange="handleMasterCheckbox(this)">
+                    </th>
+                    <th class="th-no-col" style="width: 3%; padding: 0.45rem 0.2rem;" class="text-center">No</th>
+                    
+                    <th style="width: 11%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(1, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Nomor SPD</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+                    <!-- TAMBAHKAN KOLOM INI DI SEBELAH KANAN NOMOR SPD -->
+                    <th style="width: 14%; padding: 0.45rem 0.4rem;">
+                        <span>No. Surat Tugas</span>
+                    </th>
+
+                    <th style="width: 12%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(2, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Pelaksana SPD</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 18%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(3, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Maksud Perjalanan Dinas</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 9%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(4, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Dari</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 9%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(5, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Tujuan</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 13%; padding: 0.45rem 0.4rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(6, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Akun Anggaran</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 10%; padding: 0.45rem 0.2rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(7, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Tgl Kegiatan</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 7.5%; padding: 0.45rem 0.2rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(8, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Tgl SPD</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 9.5%; padding: 0.45rem 0.2rem; cursor: pointer; user-select: none;" onclick="toggleDirectSort(9, this)">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>Pejabat PPK</span>
+                            <i class="bi bi-arrow-down-up small text-muted sort-icon"></i>
+                        </div>
+                    </th>
+
+                    <th style="width: 4%; padding: 0.45rem 0.2rem;" class="text-center">Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tbodySPD">
+                <% if (safeSpdList.length === 0) { %>
+                    <tr>
+                        <td colspan="12" class="text-center text-muted py-4">
+                            <i class="bi bi-folder2-open display-6 d-block mb-1 text-secondary"></i>
+                            Belum ada data SPD yang diterbitkan.
+                        </td>
+                    </tr>
+                <% } else { %>
+                    <% safeSpdList.forEach((s, idx) => { 
+                        const kategori = s.kategori || 'Organik';
+                        const parts = (s.wilayah_tugas || 'Koba -> Kecamatan Koba').split('->');
+                        const tBerangkat = (parts[0] || 'Koba').trim();
+                        const tTujuan = (parts[1] || 'Kecamatan Koba').trim();
+                        const tglSurat = s.tanggal_surat || '';
+                        const bulanSurat = tglSurat.length >= 7 ? tglSurat.substring(5, 7) : '';
+                        const tahunSurat = tglSurat.length >= 4 ? tglSurat.substring(0, 4) : '';
+                    %>
+                        <tr class="spd-row" data-kategori="<%= kategori %>" data-bulan="<%= bulanSurat %>" data-tahun="<%= tahunSurat %>" data-id="<%= s.id %>" data-tanggal="<%= s.tanggal_surat %>">
+                            <td class="td-select-col d-none text-center" style="padding: 0.45rem 0.2rem;">
+                                <input type="checkbox" class="form-check-input spd-check check-row-spd" value="<%= s.id %>" onchange="handleRowCheckChange()">
+                            </td>
+
+                            <td class="text-center fw-semibold text-muted col-no" style="padding: 0.45rem 0.2rem;"><%= idx + 1 %></td>
+                            <td class="font-monospace fw-bold text-primary col-nomor text-truncate" style="padding: 0.45rem 0.4rem;"><%= s.nomor_surat %></td>
+                            <td class="font-monospace text-secondary small col-ref-st text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.nomor_surat_tugas || '-' %>"><%= s.nomor_surat_tugas || '-' %></td>
+                            <td class="fw-semibold text-dark col-penerima text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.penerima || '-' %>"><%= s.penerima || '-' %></td>
+                            <td class="text-secondary col-tujuan text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.tujuan || '-' %>"><%= s.tujuan || '-' %></td>
+                            <td class="text-secondary text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= tBerangkat %>"><%= tBerangkat %></td>
+                            <td class="text-secondary text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= tTujuan %>"><%= tTujuan %></td>
+                            <td class="text-secondary small font-monospace col-akun text-truncate" style="padding: 0.45rem 0.4rem;" title="<%= s.anggaran_kode || '-' %>"><%= s.anggaran_kode || '-' %></td>
+                            <td class="text-center text-secondary small col-tgl-kegiatan text-truncate" style="padding: 0.45rem 0.2rem; font-size: 0.73rem;" title="<%= s.tanggal_kegiatan %>"><%= s.tanggal_kegiatan %></td>
+                            <td class="text-center text-secondary small col-tgl text-nowrap" style="padding: 0.45rem 0.2rem; font-size: 0.75rem;"><%= s.tanggal_surat %></td>
+                            <td class="text-secondary small col-ppk text-truncate" style="padding: 0.45rem 0.2rem; font-size: 0.73rem;" title="<%= s.penandatangan || '-' %>"><%= s.penandatangan || '-' %></td>
+                            
+                            <td class="text-center" style="padding: 0.45rem 0.2rem; white-space: nowrap;">
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1 border-0" onclick='openEditModalSPD(<%- JSON.stringify({ ...s, tempat_berangkat: tBerangkat, tempat_tujuan: tTujuan }) %>)' title="Sunting Data">
+                                    <i class="bi bi-pencil fs-6"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <% }) %>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL TERBITKAN SPD -->
+<div class="modal fade" id="modalTambahSPD" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-primary"><i class="bi bi-briefcase me-1"></i> Terbitkan Surat Perjalanan Dinas (SPD)</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Jumlah Baris SPD</label>
+                        <input type="number" id="inputJumlah" class="form-control form-control-sm" value="1" min="1" max="100" onchange="renderDynamicInputRowsSPD()">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Tanggal SPD</label>
+                        <input type="date" id="inputTanggalSurat" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Kategori</label>
+                        <select id="inputKategori" class="form-select form-select-sm">
+                            <option value="Organik" selected>Organik</option>
+                            <option value="Mitra">Mitra</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Pejabat Pembuat Komitmen (PPK)</label>
+                        <select id="inputPPK" class="form-select form-select-sm">
+                            <option value="Hadi Nur Rahmat, SST">Hadi Nur Rahmat, SST</option>
+                            <option value="Udur Basaria Pakpahan, SE">Udur Basaria Pakpahan, SE</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Maksud Perjalanan Dinas <span class="text-danger">*</span></label>
+                        <input type="text" id="inputMaksudTujuan" class="form-control form-control-sm" placeholder="Contoh: Perjalanan Dinas Dalam Rangka Pengawasan..." required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Kode Anggaran / Pembebanan</label>
+                        <input type="text" id="inputAnggaran" class="form-control form-control-sm" value="2902.BMA.006.530.B.524113">
+                    </div>
+                </div>
+
+                <!-- Baris Dinamis SPD (Dengan Pilihan Nomor Surat Tugas & Autofill) -->
+                <div class="border rounded p-2 bg-light mb-3">
+                    <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+                        <table class="table table-sm table-bordered bg-white mb-0 align-middle" style="font-size: 0.8rem;">
+                            <thead class="table-light text-center small">
+                                <tr>
+                                    <th style="width: 35px;">#</th>
+                                    <th style="width: 170px;">Nomor Surat Tugas (Ref)</th>
+                                    <th style="width: 120px;">Nomor SPD</th>
+                                    <th style="width: 170px;">Pelaksana SPD</th>
+                                    <th style="width: 110px;">Berangkat</th>
+                                    <th style="width: 110px;">Tujuan</th>
+                                    <th style="width: 100px;">Tgl Berangkat</th>
+                                    <th style="width: 100px;">Tgl Kembali</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyDynamicRowsSPD"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Preview Dokumen SPD -->
+                <div id="modalPreviewSection" class="d-none mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold text-primary"><i class="bi bi-check2-circle me-1"></i> Pratinjau Dokumen Siap Cetak:</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary" id="modalPageBadge">0 Halaman</span>
+                            <button type="button" class="btn btn-outline-success btn-sm fw-bold shadow-sm" id="btnDownloadFromModal" onclick="downloadModalPDFSPD()">
+                                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                            </button>
+                        </div>
+                    </div>
+                    <div id="previewListContent" class="small text-dark p-2 bg-primary-subtle border border-primary-subtle rounded mb-3"></div>
+                    <div class="p-3 rounded bg-dark" style="max-height: 520px; overflow-y: auto; display: flex; justify-content: center;">
+                        <div id="modalScaleWrapper" style="transform: scale(0.72); transform-origin: top center; width: 210mm;">
+                            <div id="modalDocumentRenderArea" style="width: 210mm;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="button" id="btnProsesReview" class="btn btn-dark btn-sm fw-bold px-3" onclick="processReviewSPD()">
+                    <i class="bi bi-search me-1"></i> 1. Cek & Review Dokumen
+                </button>
+                <button type="button" id="btnSimpanSPD" class="btn btn-primary btn-sm fw-bold px-4 d-none" onclick="saveBatchSPD()">
+                    <i class="bi bi-send-check me-1"></i> 2. Simpan & Terbitkan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pop-up Peringatan Universal -->
+<div class="modal fade" id="modalPeringatanSPD" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-danger text-white py-2 px-3">
+                <h6 class="modal-title fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i>Peringatan Duplikasi</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-3">
+                <i class="bi bi-shield-exclamation text-danger display-5 d-block mb-3"></i>
+                <p class="mb-0 text-dark fw-semibold" id="pesanPeringatanText">Nomor SPD sudah terdaftar.</p>
+            </div>
+            <div class="modal-footer bg-light border-0 py-2 justify-content-center">
+                <button type="button" class="btn btn-secondary btn-sm px-4 fw-bold" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL SUNTING / EDIT SPD -->
+<div class="modal fade" id="modalEditSPD" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formEditSPD" method="POST">
+                <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-pencil-square me-1"></i> Sunting Data SPD</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Nomor SPD <span class="text-danger">*</span></label>
+                            <input type="text" name="nomor_surat" id="editNomorSurat" class="form-control form-control-sm font-monospace fw-bold" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tanggal SPD <span class="text-danger">*</span></label>
+                            <input type="date" name="tanggal_surat" id="editTanggalSurat" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Kategori</label>
+                            <select name="kategori" id="editKategori" class="form-select form-select-sm">
+                                <option value="Organik">Organik</option>
+                                <option value="Mitra">Mitra</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- Pilihan Nomor Surat Tugas untuk Edit / Sunting -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-primary"><i class="bi bi-link-45deg me-1"></i> Referensi Nomor Surat Tugas (Opsional)</label>
+                        <select name="nomor_surat_tugas" id="editNomorSuratTugasRef" class="form-select form-select-sm font-monospace" onchange="autofillEditFromSuratTugas(this)">
+                            <option value="">-- Pilih atau Ubah Referensi No Surat Tugas --</option>
+                            <% safeSuratTugasList.forEach(st => { %>
+                                <option value="<%= st.nomor_surat %>" data-penerima="<%= st.penerima || '' %>" data-tujuan="<%= st.tujuan || '' %>" data-wilayah="<%= st.wilayah_tugas || '' %>" data-anggaran="<%= st.anggaran_kode || '' %>" data-tanggal="<%= st.tanggal_surat || '' %>">
+                                    <%= st.nomor_surat %> (<%= st.penerima || '-' %>)
+                                </option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Pelaksana SPD <span class="text-danger">*</span></label>
+                            <input type="text" name="penerima" id="editPenerima" class="form-control form-control-sm" list="listPegawaiEdit" required>
+                            <datalist id="listPegawaiEdit">
+                                <% safePegawaiList.forEach(p => { %>
+                                    <option value="<%= p.nama %>"><%= p.jabatan || '-' %></option>
+                                <% }) %>
+                            </datalist>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tempat Berangkat</label>
+                            <input type="text" name="tempat_berangkat" id="editTempatBerangkat" class="form-control form-control-sm" value="Koba" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tempat Tujuan</label>
+                            <input type="text" name="tempat_tujuan" id="editTempatTujuan" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Maksud Perjalanan Dinas <span class="text-danger">*</span></label>
+                        <textarea name="maksud_tujuan" id="editMaksudTujuan" class="form-control form-control-sm" rows="2" required></textarea>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Tanggal Berangkat</label>
+                            <input type="date" name="tanggal_berangkat" id="editTanggalBerangkat" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Tanggal Kembali</label>
+                            <input type="date" name="tanggal_kembali" id="editTanggalKembali" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Kode Anggaran</label>
+                            <input type="text" name="anggaran_kode" id="editAnggaranKode" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Pejabat Pembuat Komitmen (PPK)</label>
+                            <select name="pejabat_ppk" id="editPPK" class="form-select form-select-sm">
+                                <option value="Hadi Nur Rahmat, SST">Hadi Nur Rahmat, SST</option>
+                                <option value="Udur Basaria Pakpahan, SE">Udur Basaria Pakpahan, SE</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-4">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL KONFIRMASI HAPUS SPD -->
+<div class="modal fade" id="modalConfirmDeleteSPD" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
+        <div class="modal-content border-0 shadow rounded-3">
+            <form id="formDeleteMultipleSPD" action="/surat/spd/delete-multiple" method="POST">
+                <div id="hiddenInputsContainerSPD"></div>
+                <div class="modal-body text-center p-4">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3" style="width: 52px; height: 52px;">
+                        <i class="bi bi-trash3-fill fs-4"></i>
+                    </div>
+                    <h6 class="fw-bold text-dark mb-1">Konfirmasi Penghapusan</h6>
+                    <p class="text-muted small mb-0" id="confirmDeleteMessage">Apakah Anda yakin ingin menghapus data SPD terpilih?</p>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 px-3 justify-content-center gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm px-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger btn-sm px-3 fw-bold" id="btnExecuteDelete">Hapus Sekarang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL IMPORT EXCEL SPD -->
+<div class="modal fade" id="modalImportSPD" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-3">
+            <div class="modal-header bg-light border-bottom border-light py-2 px-3">
+                <h6 class="modal-title fw-bold text-dark mb-0"><i class="bi bi-file-earmark-excel me-1 text-success"></i> Import SPD dari Excel</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/surat/spd/import" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Pilih file spreadsheet Excel (<code>.xlsx</code> / <code>.xls</code>):</span>
+                        <a href="/surat/spd/download-template" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold shadow-sm text-decoration-none" style="font-size: 0.76rem;">
+                            <i class="bi bi-download me-1"></i> Download Template
+                        </a>
+                    </div>
+                    <input type="file" class="form-control form-control-sm border-slate-200 mb-2" name="file_excel" accept=".xlsx, .xls" required>
+                </div>
+                <div class="modal-footer bg-light border-0 py-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success btn-sm fw-bold">Upload & Import</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const pegawaiData = <%- JSON.stringify(safePegawaiList) %>;
+const suratTugasData = <%- JSON.stringify(safeSuratTugasList) %>;
+let generatedPreviewData = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const elTgl = document.getElementById('inputTanggalSurat');
+    if (elTgl) elTgl.value = today;
+    
+    sortSPDByNewestInitial();
+    
+    const modalTambah = document.getElementById('modalTambahSPD');
+    if (modalTambah) {
+        modalTambah.addEventListener('show.bs.modal', () => {
+            renderDynamicInputRowsSPD();
+        });
+    }
+});
+
+function sortSPDByNewestInitial() {
+    const tbody = document.getElementById('tbodySPD');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('.spd-row'));
+    if (rows.length === 0) return;
+
+    rows.sort((rowA, rowB) => {
+        const dateA = new Date(rowA.getAttribute('data-tanggal') || '').getTime() || 0;
+        const dateB = new Date(rowB.getAttribute('data-tanggal') || '').getTime() || 0;
+        
+        if (dateB !== dateA) {
+            return dateB - dateA;
+        }
+        
+        const idA = parseInt(rowA.getAttribute('data-id')) || 0;
+        const idB = parseInt(rowB.getAttribute('data-id')) || 0;
+        return idB - idA;
+    });
+
+    tbody.innerHTML = '';
+    rows.forEach((r, idx) => {
+        const noCell = r.querySelector('.col-no');
+        if (noCell) noCell.textContent = idx + 1;
+        tbody.appendChild(r);
+    });
+
+    filterTableSPD();
+}
+
+function exportSPDExcel() {
+    window.location.href = '/surat/spd/export-excel';
+}
+
+function formatIndoDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function formatRentangTanggalKegiatan(tglMulaiStr, tglSelesaiStr) {
+    if (!tglMulaiStr) return '-';
+    if (!tglSelesaiStr || tglMulaiStr === tglSelesaiStr) {
+        const d = new Date(tglMulaiStr);
+        if (isNaN(d.getTime())) return tglMulaiStr;
+        const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    const d1 = new Date(tglMulaiStr);
+    const d2 = new Date(tglSelesaiStr);
+
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
+        return `${tglMulaiStr} s.d ${tglSelesaiStr}`;
+    }
+
+    const day1 = d1.getDate();
+    const day2 = d2.getDate();
+    const month1 = d1.getMonth();
+    const month2 = d2.getMonth();
+    const year1 = d1.getFullYear();
+    const year2 = d2.getFullYear();
+
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    if (month1 !== month2 || year1 !== year2) {
+        return `${day1} ${months[month1]} - ${day2} ${months[month2]} ${year2}`;
+    }
+
+    return `${day1} - ${day2} ${months[month1]} ${year1}`;
+}
+
+function hitungSelisihHari(tglAwal, tglAkhir) {
+    if (!tglAwal || !tglAkhir) return 1;
+    const d1 = new Date(tglAwal);
+    const d2 = new Date(tglAkhir);
+    const diffTime = d2.getTime() - d1.getTime();
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    return diffDays > 0 ? diffDays : 1;
+}
+
+function cariPegawai(nama) {
+    if (!nama) return null;
+    const q = nama.toLowerCase().trim();
+    let found = pegawaiData.find(p => p.nama.toLowerCase().trim() === q);
+    if (found) return found;
+    found = pegawaiData.find(p => p.nama.toLowerCase().includes(q) || q.includes(p.nama.toLowerCase()));
+    return found || null;
+}
+
+function openEditModalSPD(s) {
+    document.getElementById('formEditSPD').action = `/surat/spd/edit/${s.id}`;
+    document.getElementById('editNomorSurat').value = s.nomor_surat || '';
+    
+    // Set pilihan Surat Tugas di modal edit jika sudah ada relasinya
+    const selectRef = document.getElementById('editNomorSuratTugasRef');
+    if (selectRef) {
+        selectRef.value = s.nomor_surat_tugas || '';
+    }
+
+    document.getElementById('editTanggalSurat').value = s.tanggal_surat || '';
+    document.getElementById('editKategori').value = s.kategori || 'Organik';
+    document.getElementById('editPenerima').value = s.penerima || '';
+    document.getElementById('editMaksudTujuan').value = s.tujuan || '';
+    document.getElementById('editTempatBerangkat').value = s.tempat_berangkat || 'Koba';
+    document.getElementById('editTempatTujuan').value = s.tempat_tujuan || '';
+    
+    let defaultTgl = s.tanggal_surat || new Date().toISOString().split('T')[0];
+    document.getElementById('editTanggalBerangkat').value = defaultTgl;
+    document.getElementById('editTanggalKembali').value = defaultTgl;
+
+    document.getElementById('editAnggaranKode').value = s.anggaran_kode || '';
+    document.getElementById('editPPK').value = s.penandatangan || 'Hadi Nur Rahmat, SST';
+
+    new bootstrap.Modal(document.getElementById('modalEditSPD')).show();
+}
+
+function autofillEditFromSuratTugas(selectEl) {
+    const selectedOption = selectEl.options[selectEl.selectedIndex];
+    if (!selectedOption || !selectedOption.value) return;
+
+    const penerima = selectedOption.getAttribute('data-penerima');
+    const tujuan = selectedOption.getAttribute('data-tujuan');
+    const wilayah = selectedOption.getAttribute('data-wilayah');
+    const anggaran = selectedOption.getAttribute('data-anggaran');
+    const tanggalST = selectedOption.getAttribute('data-tanggal');
+
+    if (penerima && penerima !== '-') {
+        document.getElementById('editPenerima').value = penerima;
+    }
+    if (tujuan && tujuan !== '-') {
+        document.getElementById('editMaksudTujuan').value = tujuan;
+    }
+    if (wilayah && wilayah !== '-') {
+        const parts = wilayah.split('->');
+        if (parts.length >= 2) {
+            document.getElementById('editTempatBerangkat').value = parts[0].trim();
+            document.getElementById('editTempatTujuan').value = parts[1].trim();
+        } else {
+            document.getElementById('editTempatTujuan').value = wilayah;
+        }
+    }
+    if (anggaran && anggaran !== '-') {
+        document.getElementById('editAnggaranKode').value = anggaran;
+    }
+    if (tanggalST) {
+        document.getElementById('editTanggalSurat').value = tanggalST;
+        document.getElementById('editTanggalBerangkat').value = tanggalST;
+        document.getElementById('editTanggalKembali').value = tanggalST;
+    }
+}
+
+function renderDynamicInputRowsSPD() {
+    const count = parseInt(document.getElementById('inputJumlah').value) || 1;
+    const tbody = document.getElementById('tbodyDynamicRowsSPD');
+    tbody.innerHTML = '';
+
+    const today = document.getElementById('inputTanggalSurat').value || new Date().toISOString().split('T')[0];
+    const year = new Date(today).getFullYear();
+
+    let baseNumber = 1;
+    const firstRowNomor = document.querySelector('#tbodySPD .spd-row .col-nomor');
+    if (firstRowNomor) {
+        const textVal = firstRowNomor.textContent.trim();
+        const parts = textVal.split('/');
+        const parsedNum = parseInt(parts[0], 10);
+        if (!isNaN(parsedNum)) {
+            baseNumber = parsedNum + 1;
+        }
+    }
+
+    for (let i = 0; i < count; i++) {
+        const nextNum = baseNumber + i;
+        const formattedNo = `${String(nextNum).padStart(3, '0')}/SPD/${year}`;
+
+        const tr = document.createElement('tr');
+        tr.className = 'dynamic-spd-row';
+        tr.innerHTML = `
+            <td class="text-center fw-bold small">${i + 1}</td>
+            <td>
+                <select class="form-select form-select-sm select-ref-st font-monospace" onchange="autofillFromSuratTugas(this)">
+                    <option value="">-- Pilih No ST --</option>
+                    ${suratTugasData.map(st => `<option value="${st.nomor_surat}" data-penerima="${st.penerima || ''}" data-tujuan="${st.tujuan || ''}" data-wilayah="${st.wilayah_tugas || ''}" data-anggaran="${st.anggaran_kode || ''}" data-tanggal="${st.tanggal_surat || ''}" data-kategori="${st.kategori || 'Organik'}">${st.nomor_surat} (${st.penerima || '-'})</option>`).join('')}
+                </select>
+            </td>
+            <td><input type="text" class="form-control form-control-sm input-nomor text-center font-monospace fw-bold" value="${formattedNo}" required></td>
+            <td>
+                <input list="listPegawaiSPD_${i}" class="form-control form-control-sm input-penerima" placeholder="Ketik nama..." required>
+                <datalist id="listPegawaiSPD_${i}">
+                    ${pegawaiData.map(p => `<option value="${p.nama}">${p.jabatan || '-'}</option>`).join('')}
+                </datalist>
+            </td>
+            <td><input type="text" class="form-control form-control-sm input-berangkat" value="Koba" required></td>
+            <td><input type="text" class="form-control form-control-sm input-tujuan" value="Kecamatan Sungai Selan" required></td>
+            <td><input type="date" class="form-control form-control-sm input-tgl-berangkat" value="${today}" required></td>
+            <td><input type="date" class="form-control form-control-sm input-tgl-kembali" value="${today}" required></td>
+        `;
+        tbody.appendChild(tr);
+    }
+}
+
+// Fungsi Autofill dari Surat Tugas yang Dipilih
+// Fungsi Autofill dari Surat Tugas yang Dipilih (Menyesuaikan Tanggal Surat & Kategori)
+function autofillFromSuratTugas(selectEl) {
+    const selectedOption = selectEl.options[selectEl.selectedIndex];
+    if (!selectedOption || !selectedOption.value) return;
+
+    const tr = selectEl.closest('tr');
+    const penerima = selectedOption.getAttribute('data-penerima');
+    const tujuan = selectedOption.getAttribute('data-tujuan');
+    const wilayah = selectedOption.getAttribute('data-wilayah');
+    const anggaran = selectedOption.getAttribute('data-anggaran');
+    const tanggalSuratST = selectedOption.getAttribute('data-tanggal'); // Tanggal Surat Tugas
+    const kategoriST = selectedOption.getAttribute('data-kategori');     // Kategori Surat Tugas (Organik/Mitra)
+
+    if (penerima && penerima !== '-') {
+        tr.querySelector('.input-penerima').value = penerima;
+    }
+    if (tujuan && tujuan !== '-') {
+        document.getElementById('inputMaksudTujuan').value = tujuan;
+    }
+    if (wilayah && wilayah !== '-') {
+        const parts = wilayah.split('->');
+        if (parts.length >= 2) {
+            tr.querySelector('.input-berangkat').value = parts[0].trim();
+            tr.querySelector('.input-tujuan').value = parts[1].trim();
+        } else {
+            tr.querySelector('.input-tujuan').value = wilayah;
+        }
+    }
+    if (anggaran && anggaran !== '-') {
+        document.getElementById('inputAnggaran').value = anggaran;
+    }
+
+    // 1. Autofill Tanggal SPD mengikuti Tanggal Surat Tugas
+    if (tanggalSuratST) {
+        document.getElementById('inputTanggalSurat').value = tanggalSuratST;
+        tr.querySelector('.input-tgl-berangkat').value = tanggalSuratST;
+        tr.querySelector('.input-tgl-kembali').value = tanggalSuratST;
+    }
+
+    // 2. Autofill Kategori (Organik / Mitra) mengikuti Surat Tugas
+    if (kategoriST) {
+        const selectKategori = document.getElementById('inputKategori');
+        if (selectKategori) {
+            selectKategori.value = kategoriST;
+        }
+    }
+}
+
+async function processReviewSPD() {
+    const jumlah = document.getElementById('inputJumlah').value;
+    const tanggal_surat = document.getElementById('inputTanggalSurat').value;
+    const kategori = document.getElementById('inputKategori').value;
+    const maksud_tujuan = document.getElementById('inputMaksudTujuan').value.trim();
+    const anggaran_kode = document.getElementById('inputAnggaran').value.trim() || '2902.BMA.006.530.B.524113';
+    const pejabat_ppk = document.getElementById('inputPPK').value;
+
+    if (!maksud_tujuan) {
+        alert('Maksud Perjalanan Dinas wajib diisi!');
+        return;
+    }
+
+    const items = [];
+    document.querySelectorAll('.dynamic-spd-row').forEach(tr => {
+        const customNo = tr.querySelector('.input-nomor').value.trim();
+        const namaPenerima = tr.querySelector('.input-penerima').value.trim() || 'Pegawai BPS';
+        const found = cariPegawai(namaPenerima);
+        const tBerangkat = tr.querySelector('.input-berangkat').value.trim() || 'Koba';
+        const tTujuan = tr.querySelector('.input-tujuan').value.trim() || 'Kecamatan Koba';
+        const tglBerangkat = tr.querySelector('.input-tgl-berangkat').value || tanggal_surat;
+        const tglKembali = tr.querySelector('.input-tgl-kembali').value || tanggal_surat;
+        const lamaHari = hitungSelisihHari(tglBerangkat, tglKembali);
+        
+        const formattedRentang = formatRentangTanggalKegiatan(tglBerangkat, tglKembali);
+
+        items.push({
+            nomor_surat: customNo,
+            penerima: found ? found.nama : namaPenerima,
+            nip: (found && found.nip) ? found.nip : '-',
+            pangkat_golongan: (found && found.pangkat) ? `${found.pangkat} / ${found.golongan || '-'}` : 'Penata Muda / III.a',
+            jabatan: (found && found.jabatan) ? found.jabatan : 'Statistisi Ahli Pertama',
+            tingkat_biaya: 'C',
+            tempat_berangkat: tBerangkat,
+            tempat_tujuan: tTujuan,
+            lama_hari: lamaHari,
+            tanggal_berangkat: tglBerangkat,
+            tanggal_kembali: tglKembali,
+            tanggal_kegiatan_verbal: formattedRentang
+        });
+    });
+
+    const res = await fetch('/surat/spd/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jumlah, tanggal_surat, kategori, maksud_tujuan, anggaran_kode, pejabat_ppk, items })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+        generatedPreviewData = data.previewList.map((it, idx) => {
+            const src = items[idx] || {};
+            return {
+                ...it,
+                tanggal_berangkat: src.tanggal_berangkat,
+                tanggal_kembali: src.tanggal_kembali,
+                tanggal_kegiatan_verbal: src.tanggal_kegiatan_verbal
+            };
+        });
+
+        const listContent = document.getElementById('previewListContent');
+        listContent.innerHTML = generatedPreviewData.map(it => `
+            <div class="d-flex justify-content-between py-1 border-bottom border-primary-subtle">
+                <span class="font-monospace fw-bold text-primary">${it.nomor_surat}</span>
+                <span class="text-secondary">${it.penerima} &bull; ${it.tempat_berangkat} &rarr; ${it.tempat_tujuan} (${it.lama_hari} Hari)</span>
+            </div>
+        `).join('');
+
+        const renderArea = document.getElementById('modalDocumentRenderArea');
+        let docHtml = '';
+
+        generatedPreviewData.forEach(item => {
+            const formattedDate = formatIndoDate(item.tanggal_surat);
+            const formattedTglBerangkat = formatIndoDate(item.tanggal_berangkat);
+            const formattedTglKembali = formatIndoDate(item.tanggal_kembali);
+
+            docHtml += `
+            <div class="spd-doc-page-1 modal-pdf-render-page">
+                <div class="spd-lampiran-notice">
+                    LAMPIRAN III<br>PERATURAN DIREKTUR JENDERAL PERBENDAHARAAN<br>NOMOR PER-22/PB/2013
+                </div>
+                <div class="spd-kop-container">
+                    <div class="spd-kop-left">
+                        <img src="/img/bps.png" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Badan_Pusat_Statistik_Logo.svg/200px-Badan_Pusat_Statistik_Logo.svg.png'">
+                        <div class="instansi-title">BADAN PUSAT STATISTIK<br>KABUPATEN BANGKA TENGAH</div>
+                    </div>
+                    <table class="spd-kop-right-table">
+                        <tr><td>Nomor</td><td>:</td><td><strong>${item.nomor_surat}</strong></td></tr>
+                    </table>
+                </div>
+                <div class="spd-title-box">SURAT PERJALANAN DINAS (SPD)</div>
+                <table class="table-spd-grid">
+                    <tr><td style="width: 25px; text-align: center;">1.</td><td style="width: 210px;">Pejabat Pembuat Komitmen</td><td colspan="2">${item.pejabat_ppk}</td></tr>
+                    <tr><td style="text-align: center;">2.</td><td>Nama/NIP Pegawai</td><td colspan="2"><strong>${item.penerima}</strong><br>NIP. ${item.nip}</td></tr>
+                    <tr><td style="text-align: center;">3.</td><td>a. Pangkat/Golongan<br>b. Jabatan<br>c. Tingkat Biaya</td><td colspan="2">a. ${item.pangkat_golongan}<br>b. ${item.jabatan}<br>c. ${item.tingkat_biaya}</td></tr>
+                    <tr><td style="text-align: center;">4.</td><td>Maksud perjalanan dinas</td><td colspan="2">${item.maksud_tujuan}</td></tr>
+                    <tr><td style="text-align: center;">5.</td><td>Alat angkutan</td><td colspan="2">${item.alat_angkutan}</td></tr>
+                    <tr><td style="text-align: center;">6.</td><td>a. Tempat berangkat<br>b. Tempat tujuan</td><td colspan="2">a. ${item.tempat_berangkat}<br>b. ${item.tempat_tujuan}</td></tr>
+                    <tr><td style="text-align: center;">7.</td><td>a. Lama perjalanan<br>b. Tanggal berangkat<br>c. Tanggal kembali</td><td colspan="2">a. ${item.lama_hari} hari<br>b. ${formattedTglBerangkat}<br>c. ${formattedTglKembali}</td></tr>
+                    <tr><td style="text-align: center;">9.</td><td>Pembebanan Anggaran<br>a. Instansi<br>b. Akun</td><td colspan="2"><br>a. BPS Kab. Bangka Tengah<br>b. ${item.anggaran_kode}</td></tr>
+                </table>
+                <div style="margin-top: 15px; float: right; width: 260px; font-size: 8.5pt;">
+                    <div>Dikeluarkan di : Koba</div>
+                    <div>Tanggal : ${formattedDate}</div>
+                    <div style="margin-top: 4px; font-weight: bold;">Pejabat Pembuat Komitmen</div>
+                    <div style="margin-top: 45px; font-weight: bold; text-decoration: underline;">${item.pejabat_ppk}</div>
+                    <div>NIP. 198911202013111001</div>
+                </div>
+                <img src="/img/barcode.jpg" class="spd-bottom-barcode" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=BPS_BANGKA_TENGAH'">
+            </div>
+
+            <div class="spd-doc-page-2 modal-pdf-render-page">
+                <table class="table-visum-grid">
+                    <tr>
+                        <td style="width: 50%; height: 25px;"><span class="romawi-title">I.</span></td>
+                        <td style="width: 50%; height: 140px;">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td>${item.tempat_berangkat}</td></tr>
+                                <tr><td>Ke</td><td class="visum-col-colon">:</td><td>${item.tempat_tujuan}</td></tr>
+                                <tr><td>Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglBerangkat}</td></tr>
+                            </table>
+                            <div style="text-align: center; margin-top: 4px;">
+                                <div style="font-size: 7pt;">Plt. Kepala BPS Bangka Tengah</div>
+                                <div style="margin-top: 32px; font-weight: bold; text-decoration: underline; font-size: 7pt;">Ir. Sigit Wibowo., M.M</div>
+                                <div style="font-size: 6pt;">NIP. 196804301994031002</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 140px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 25px; font-weight: bold;">II.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td>${item.tempat_tujuan}</td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglBerangkat}</td></tr>
+                            </table>
+                        </td>
+                        <td style="height: 140px;">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td>${item.tempat_tujuan}</td></tr>
+                                <tr><td class="visum-col-label">Ke</td><td class="visum-col-colon">:</td><td>${item.tempat_berangkat}</td></tr>
+                                <tr><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglKembali}</td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 75px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 25px; font-weight: bold;">III.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                        <td style="height: 75px;">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Ke</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 75px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 25px; font-weight: bold;">IV.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                        <td style="height: 75px;">
+                            <table class="visum-subtable">
+                                <tr><td class="visum-col-label">Berangkat dari</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Ke</td><td class="visum-col-colon">:</td><td></td></tr>
+                                <tr><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td></td></tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height: 100px;">
+                            <table class="visum-subtable">
+                                <tr><td style="width: 25px; font-weight: bold;">V.</td><td class="visum-col-label">Tiba di</td><td class="visum-col-colon">:</td><td>${item.tempat_berangkat}</td></tr>
+                                <tr><td></td><td class="visum-col-label">Pada Tanggal</td><td class="visum-col-colon">:</td><td>${formattedTglKembali}</td></tr>
+                            </table>
+                            <div style="text-align: center; margin-top: 4px;">
+                                <div style="font-size: 7pt;">Pejabat Pembuat Komitmen</div>
+                                <div style="margin-top: 30px; font-weight: bold; text-decoration: underline; font-size: 7pt;">${item.pejabat_ppk}</div>
+                                <div style="font-size: 6pt;">NIP. 198911202013111001</div>
+                            </div>
+                        </td>
+                        <td style="height: 100px;">
+                            Telah diperiksa dengan keterangan bahwa perjalanan tersebut atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya.<br>
+                            <div style="text-align: center; margin-top: 4px;">
+                                <div style="font-size: 7pt;">Pejabat Pembuat Komitmen</div>
+                                <div style="margin-top: 30px; font-weight: bold; text-decoration: underline; font-size: 7pt;">${item.pejabat_ppk}</div>
+                                <div style="font-size: 6pt;">NIP. 198911202013111001</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr><td colspan="2" style="height: 22px;"><strong>VI. Catatan Lain-lain</strong></td></tr>
+                    <tr><td colspan="2" style="font-size: 5.8pt; text-align: justify; line-height: 1.25;"><strong>VII. PERHATIAN :</strong><br>PPK yang menerbitkan SPD pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan keuangan Negara apabila Negara menderita rugi akibat kesalahan, kelalaian dan kealpaannya.</td></tr>
+                </table>
+            </div>
+            `;
+        });
+
+        renderArea.innerHTML = docHtml;
+        document.getElementById('modalPageBadge').textContent = `${generatedPreviewData.length * 2} Halaman`;
+        document.getElementById('modalPreviewSection').classList.remove('d-none');
+        document.getElementById('btnSimpanSPD').classList.remove('d-none');
+    }
+}
+
+async function downloadModalPDFSPD() {
+    const pages = document.querySelectorAll('.modal-pdf-render-page');
+    if (pages.length === 0) return;
+
+    const btn = document.getElementById('btnDownloadFromModal');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengunduh...';
+
+    const isolateContainer = document.createElement('div');
+    isolateContainer.style.position = 'fixed';
+    isolateContainer.style.left = '-9999px';
+    isolateContainer.style.top = '0';
+    isolateContainer.style.width = '210mm';
+    isolateContainer.style.backgroundColor = '#ffffff';
+    isolateContainer.style.zIndex = '-9999';
+    document.body.appendChild(isolateContainer);
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+
+        for (let i = 0; i < pages.length; i++) {
+            const clone = pages[i].cloneNode(true);
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.transform = 'none';
+            isolateContainer.innerHTML = '';
+            isolateContainer.appendChild(clone);
+
+            const canvas = await html2canvas(clone, { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff', windowWidth: 1200 });
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            if (i > 0) pdf.addPage('a4', 'portrait');
+            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        }
+
+        pdf.save(`Draft_SPD_BPS_${Date.now()}.pdf`);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF';
+    } catch(e) {
+        alert('Gagal mendownload PDF: ' + e.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF';
+    } finally {
+        document.body.removeChild(isolateContainer);
+    }
+}
+
+async function saveBatchSPD() {
+    if (generatedPreviewData.length === 0) return;
+
+    const payloadItems = generatedPreviewData.map(it => ({
+        ...it,
+        tanggal_berangkat: it.tanggal_berangkat,
+        tanggal_kembali: it.tanggal_kembali,
+        tanggal_kegiatan_gabung: it.tanggal_kegiatan_verbal 
+    }));
+
+    const res = await fetch('/surat/spd/save-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: payloadItems })
+    });
+
+    const result = await res.json();
+    if (result.success) {
+        window.location.href = '/surat/spd?msg=SPD+berhasil+diterbitkan';
+    } else {
+        const pesanEl = document.getElementById('pesanPeringatanText');
+        if (pesanEl) pesanEl.textContent = result.message || 'Terjadi kesalahan duplikasi nomor SPD.';
+        
+        const modalEl = document.getElementById('modalPeringatanSPD');
+        if (modalEl) {
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        }
+        
+        const btnSimpan = document.getElementById('btnSimpanSPD');
+        if (btnSimpan) btnSimpan.disabled = false;
+    }
+}
+
+function enableSelectMode() {
+    document.getElementById('normalActionGroup').classList.add('d-none');
+    document.getElementById('normalActionGroup').classList.remove('d-flex');
+
+    const selGroup = document.getElementById('selectActionGroup');
+    selGroup.classList.remove('d-none');
+    selGroup.classList.add('d-flex');
+
+    document.querySelectorAll('.th-select-col, .td-select-col').forEach(el => el.classList.remove('d-none'));
+}
+
+function disableSelectMode() {
+    document.getElementById('selectActionGroup').classList.add('d-none');
+    document.getElementById('selectActionGroup').classList.remove('d-flex');
+
+    const normGroup = document.getElementById('normalActionGroup');
+    normGroup.classList.remove('d-none');
+    normGroup.classList.add('d-flex');
+
+    document.querySelectorAll('.th-select-col, .td-select-col').forEach(el => el.classList.add('d-none'));
+    document.querySelectorAll('.spd-check').forEach(cb => cb.checked = false);
+    const masterCheck = document.getElementById('checkAllMaster');
+    if (masterCheck) masterCheck.checked = false;
+    handleRowCheckChange();
+}
+
+function toggleSelectAllBtn() {
+    const visibleCheckboxes = Array.from(document.querySelectorAll('.spd-check')).filter(cb => cb.closest('tr').style.display !== 'none');
+    const isAllChecked = visibleCheckboxes.every(cb => cb.checked);
+    visibleCheckboxes.forEach(cb => cb.checked = !isAllChecked);
+
+    document.getElementById('selectAllBtnText').textContent = isAllChecked ? 'Pilih Semua' : 'Batal Pilih Semua';
+    const masterCheck = document.getElementById('checkAllMaster');
+    if (masterCheck) masterCheck.checked = !isAllChecked;
+
+    handleRowCheckChange();
+}
+
+function handleMasterCheckbox(master) {
+    document.querySelectorAll('.spd-check').forEach(cb => {
+        const row = cb.closest('tr');
+        if (row && row.style.display !== 'none') cb.checked = master.checked;
+    });
+    handleRowCheckChange();
+}
+
+function handleRowCheckChange() {
+    const checked = document.querySelectorAll('.spd-check:checked');
+    document.getElementById('selectedCountText').textContent = checked.length;
+    document.getElementById('btnDeleteSelected').disabled = (checked.length === 0);
+}
+
+function openConfirmDeleteModal() {
+    const checkedBoxes = document.querySelectorAll('.spd-check:checked');
+    if (checkedBoxes.length === 0) return;
+
+    document.getElementById('confirmDeleteMessage').textContent = `Apakah Anda yakin ingin menghapus ${checkedBoxes.length} data SPD terpilih?`;
+
+    const container = document.getElementById('hiddenInputsContainerSPD');
+    container.innerHTML = '';
+    checkedBoxes.forEach(cb => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ids';
+        input.value = cb.value;
+        container.appendChild(input);
+    });
+    
+    new bootstrap.Modal(document.getElementById('modalConfirmDeleteSPD')).show();
+}
+
+function filterTableSPD() {
+    const query = document.getElementById('searchSPDInput').value.toLowerCase();
+    const selectedKategori = document.getElementById('filterKategori').value;
+    const selectedBulan = document.getElementById('filterBulan').value;
+    const selectedTahun = document.getElementById('filterTahun').value;
+    
+    const rows = document.querySelectorAll('.spd-row');
+    let visibleCount = 0;
+    let counter = 1;
+
+    rows.forEach(row => {
+        const rowText = row.textContent.toLowerCase();
+        const rowKategori = row.getAttribute('data-kategori');
+        const rowBulan = row.getAttribute('data-bulan');
+        const rowTahun = row.getAttribute('data-tahun');
+
+        const matchQuery = rowText.includes(query);
+        const matchKategori = (selectedKategori === '' || rowKategori === selectedKategori);
+        const matchBulan = (selectedBulan === '' || rowBulan === selectedBulan);
+        const matchTahun = (selectedTahun === '' || rowTahun === selectedTahun);
+
+        if (matchQuery && matchKategori && matchBulan && matchTahun) {
+            row.style.display = '';
+            if (row.querySelector('.col-no')) {
+                row.querySelector('.col-no').textContent = counter++;
+            }
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+
+    document.getElementById('countFiltered').textContent = visibleCount;
+}
+
+const sortDirections = {};
+function toggleDirectSort(colIndex, thElement) {
+    const currentOrder = sortDirections[colIndex] === 'asc' ? 'desc' : 'asc';
+    sortDirections[colIndex] = currentOrder;
+
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+        icon.className = 'bi bi-arrow-down-up small text-muted sort-icon';
+    });
+
+    const icon = thElement.querySelector('.sort-icon');
+    if (icon) {
+        icon.className = currentOrder === 'asc' 
+            ? 'bi bi-sort-alpha-down small text-primary fw-bold sort-icon' 
+            : 'bi bi-sort-alpha-up-alt small text-primary fw-bold sort-icon';
+    }
+
+    const tbody = document.getElementById('tbodySPD');
+    const rows = Array.from(tbody.querySelectorAll('.spd-row'));
+    const hasSelectCol = !document.querySelector('.th-select-col').classList.contains('d-none');
+    const actualColIndex = hasSelectCol ? (colIndex + 1) : colIndex;
+
+    rows.sort((rowA, rowB) => {
+        const valA = rowA.children[actualColIndex] ? rowA.children[actualColIndex].textContent.trim().toLowerCase() : '';
+        const valB = rowB.children[actualColIndex] ? rowB.children[actualColIndex].textContent.trim().toLowerCase() : '';
+        return currentOrder === 'asc' 
+            ? valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' }) 
+            : valB.localeCompare(valA, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    rows.forEach((row) => {
+        tbody.appendChild(row);
+    });
+
+    filterTableSPD();
+}
+</script>
+
+<%- include('footer') %>

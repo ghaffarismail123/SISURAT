@@ -1,0 +1,113 @@
+<%- include('header') %>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <h4 class="fw-bold mb-0 text-dark">Profil Pengguna</h4>
+        <small class="text-muted">Kelola data profil, foto identitas, dan keamanan kata sandi Anda</small>
+    </div>
+</div>
+
+<% if (alert) { %>
+    <div class="alert alert-info alert-dismissible fade show py-2" role="alert">
+        <i class="bi bi-info-circle me-2"></i> <%= alert %>
+        <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+    </div>
+<% } %>
+
+<div class="row g-4">
+    <!-- Kolom Kiri: Kartu Foto & Info Utama -->
+    <div class="col-lg-4">
+        <div class="card p-4 border border-slate-200 rounded shadow-sm bg-white text-center">
+            <div class="position-relative d-inline-block mx-auto mb-3">
+                <% if (user.foto) { %>
+                    <img src="<%= user.foto %>" alt="Foto Profil" class="rounded-circle border border-2 border-primary shadow-sm" style="width: 110px; height: 110px; object-fit: cover;">
+                <% } else { %>
+                    <div class="d-flex align-items-center justify-content-center bg-primary text-white fw-bold rounded-circle shadow-sm mx-auto" style="width: 110px; height: 110px; font-size: 2.2rem;">
+                        <%= user.nama ? user.nama.charAt(0).toUpperCase() : 'U' %>
+                    </div>
+                <% } %>
+            </div>
+
+            <h5 class="fw-bold text-dark mb-1"><%= user.nama %></h5>
+            <p class="text-muted small mb-2"><%= user.jabatan %></p>
+
+            <div class="d-inline-flex align-items-center gap-1 mx-auto mb-3">
+                <span class="badge bg-primary text-uppercase px-2 py-1"><%= user.role || 'Pegawai' %></span>
+                <span class="badge bg-light text-secondary border px-2 py-1"><%= user.golongan || '-' %></span>
+            </div>
+
+            <div class="border-top pt-3 text-start small text-secondary">
+                <div class="mb-1"><strong>NIP:</strong> <%= user.nip %></div>
+                <div class="mb-1"><strong>Pangkat:</strong> <%= user.pangkat || '-' %></div>
+                <div><strong>Status:</strong> <%= user.status || 'Organik' %></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kolom Kanan: Form Edit Biodata & Form Ganti Password -->
+    <div class="col-lg-8">
+        <!-- 1. Form Biodata Diri -->
+        <div class="card p-4 border border-slate-200 rounded shadow-sm bg-white mb-4">
+            <h6 class="fw-bold text-dark border-bottom border-light pb-2 mb-3">
+                <i class="bi bi-person-lines-fill text-primary me-2"></i>Perbarui Biodata Diri
+            </h6>
+
+            <form action="/profil/update" method="POST" enctype="multipart/form-data">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Nama Lengkap & Gelar</label>
+                        <input type="text" name="nama" class="form-control form-control-sm" value="<%= user.nama %>" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">NIP</label>
+                        <input type="text" name="nip" class="form-control form-control-sm bg-light" value="<%= user.nip %>" readonly>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Jabatan</label>
+                        <input type="text" name="jabatan" class="form-control form-control-sm" value="<%= user.jabatan %>" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Golongan</label>
+                        <input type="text" name="golongan" class="form-control form-control-sm" value="<%= user.golongan %>">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Pangkat</label>
+                        <input type="text" name="pangkat" class="form-control form-control-sm" value="<%= user.pangkat %>">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Ganti Foto Profil</label>
+                        <input type="file" name="foto_profil" class="form-control form-control-sm" accept=".jpg, .jpeg, .png">
+                    </div>
+                </div>
+                <div class="mt-4 text-end">
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-4">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 2. Form Ganti Password -->
+        <div class="card p-4 border border-slate-200 rounded shadow-sm bg-white">
+            <h6 class="fw-bold text-dark border-bottom border-light pb-2 mb-3">
+                <i class="bi bi-shield-lock text-danger me-2"></i>Ganti Kata Sandi
+            </h6>
+
+            <form action="/profil/change-password" method="POST">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Kata Sandi Lama</label>
+                        <input type="password" name="old_password" class="form-control form-control-sm" placeholder="••••••••" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Kata Sandi Baru</label>
+                        <input type="password" name="new_password" class="form-control form-control-sm" placeholder="Minimal 6 karakter" required>
+                    </div>
+                </div>
+                <div class="mt-4 text-end">
+                    <button type="submit" class="btn btn-dark btn-sm fw-bold px-4">Update Kata Sandi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('footer') %>
